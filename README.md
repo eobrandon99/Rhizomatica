@@ -9,6 +9,7 @@ Its native GUI lets you choose a finding aid, edit configuration, and generate a
 - Interactive network of archival items and facets
 - Hierarchy and keyword facet filtering
 - Timeline filtering and file details
+- Right-click ID-backed graph nodes to open their corresponding finding-aid entries
 - Keyword extraction from titles, notes, and scope/content text
 - Direct editing of configuration in the desktop app
 
@@ -60,12 +61,14 @@ The default settings are:
 {
   "facet_redundancy_ratio": 0.7,
   "facet_spotlight_grouping_threshold": 100,
+  "facet_collapse_threshold": 100,
   "finding_aid_url_base": "https://findingaids.lib.umich.edu"
 }
 ```
 
 - `facet_redundancy_ratio` controls how redundant keyword facets are merged.
 - `facet_spotlight_grouping_threshold` groups matching files in facet spotlights when the result count exceeds this number.
+- `facet_collapse_threshold` keeps top-level hierarchy branches expanded by default for collections at or below this file count; larger collections start collapsed for performance.
 - `finding_aid_url_base` is used to create each file's **View in Finding Aid** link.
 
 In the generated visualization, the **Settings** menu also offers a keyword-hit threshold and dark mode. The former `keyword_min_file_ratio` setting is deprecated and ignored.

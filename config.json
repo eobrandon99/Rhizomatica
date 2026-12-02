@@ -3,5 +3,7 @@
 
   "facet_spotlight_grouping_threshold": 100,
 
+  "facet_collapse_threshold": 100,
+
   "finding_aid_url_base": "https://findingaids.lib.umich.edu"
 }

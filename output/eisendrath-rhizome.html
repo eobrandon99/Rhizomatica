@@ -72,6 +72,40 @@
     #settingsPanel[hidden] {
       display: none;
     }
+    #networkContextMenu {
+      position: fixed;
+      z-index: 1200;
+      min-width: 190px;
+      max-width: 340px;
+      padding: 4px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      background: #fff;
+      color: #222;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    }
+    #networkContextMenu[hidden] {
+      display: none;
+    }
+    .network-context-menu-item {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .network-context-menu-item:hover,
+    .network-context-menu-item:focus {
+      outline: none;
+      background: #e8f0fe;
+    }
     .settings-label {
       display: flex;
       align-items: center;
@@ -107,6 +141,17 @@
       background: rgba(17,24,39,0.97);
       border-color: #475569;
       color: #e5e7eb;
+    }
+
+    body[data-theme="dark"] #networkContextMenu {
+      background: #111827;
+      border-color: #475569;
+      color: #e5e7eb;
+    }
+
+    body[data-theme="dark"] .network-context-menu-item:hover,
+    body[data-theme="dark"] .network-context-menu-item:focus {
+      background: #334155;
     }
 
     body[data-theme="dark"] #keywordMinHitsHelp {
@@ -301,6 +346,9 @@
       gap: 8px;
       min-height: 0;
     }
+    #facetSections[hidden] {
+      display: none;
+    }
     .facet-section {
       display: flex;
       flex-direction: column;
@@ -312,6 +360,7 @@
     }
     .facet-section-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
@@ -331,6 +380,98 @@
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: #555;
+    }
+    .facet-view-all-button,
+    .all-keyword-facets-back {
+      flex: 0 0 auto;
+      padding: 3px 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: #334155;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .facet-view-all-button:hover,
+    .all-keyword-facets-back:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+    .all-keyword-facets-view {
+      display: flex;
+      flex: 1 1 0;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+    }
+    #allKeywordFacetsView[hidden] {
+      display: none;
+    }
+    .all-keyword-facets-controls {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 7px 8px;
+      border-bottom: 1px solid #e0e0e0;
+      color: #555;
+      font-size: 11px;
+    }
+    .all-keyword-facets-controls select {
+      padding: 3px 5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      background: #fff;
+      color: #334155;
+      font-size: 11px;
+    }
+    .all-keyword-facet-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .all-keyword-facet-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-size: 12px;
+    }
+    .all-keyword-facet-count {
+      flex: 0 0 auto;
+      color: #64748b;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .all-keyword-facet-add {
+      display: grid;
+      flex: 0 0 28px;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      padding: 0;
+      border: 1px solid #7952a3;
+      border-radius: 6px;
+      background: #f4edfb;
+      color: #5b3585;
+      font-size: 19px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .all-keyword-facet-add:hover {
+      background: #e6d8f4;
+    }
+    .all-keyword-facet-add.in-widget {
+      border-color: #9ca3af;
+      background: #e5e7eb;
+      color: #6b7280;
+    }
+    .all-keyword-facet-add.in-widget:hover {
+      border-color: #6b7280;
+      background: #d1d5db;
     }
     .facet-section-count {
       display: inline-flex;
@@ -831,6 +972,44 @@
     body[data-theme="dark"] .facet-section-title {
       color: #cbd5e1;
     }
+    body[data-theme="dark"] .all-keyword-facets-view {
+      border-color: #334155;
+    }
+    body[data-theme="dark"] .all-keyword-facets-controls {
+      border-bottom-color: #334155;
+      color: #cbd5e1;
+    }
+    body[data-theme="dark"] .facet-view-all-button,
+    body[data-theme="dark"] .all-keyword-facets-back,
+    body[data-theme="dark"] .all-keyword-facets-controls select {
+      background: #111827;
+      border-color: #475569;
+      color: #e5e7eb;
+    }
+    body[data-theme="dark"] .facet-view-all-button:hover,
+    body[data-theme="dark"] .all-keyword-facets-back:hover {
+      background: #1e293b;
+      border-color: #64748b;
+    }
+    body[data-theme="dark"] .all-keyword-facet-count {
+      color: #94a3b8;
+    }
+    body[data-theme="dark"] .all-keyword-facet-add {
+      background: #3b2b50;
+      border-color: #a884d2;
+      color: #f2e8ff;
+    }
+    body[data-theme="dark"] .all-keyword-facet-add:hover {
+      background: #4a3563;
+    }
+    body[data-theme="dark"] .all-keyword-facet-add.in-widget {
+      border-color: #6b7280;
+      background: #374151;
+      color: #d1d5db;
+    }
+    body[data-theme="dark"] .all-keyword-facet-add.in-widget:hover {
+      background: #4b5563;
+    }
     body[data-theme="dark"] .detail-panel.empty {
       background: transparent;
       color: #94a3b8;
@@ -989,10 +1168,27 @@
               </label>
               <span id="keywordSortConnections" class="facet-sort-option">Hi-Lo</span>
             </div>
+            <button type="button" id="viewAllKeywordFacets" class="facet-view-all-button">View all</button>
           </div>
           <div id="keywordFacetList" class="facet-section-list"></div>
         </section>
       </div>
+      <section id="allKeywordFacetsView" class="all-keyword-facets-view" aria-labelledby="allKeywordFacetsHeader" hidden>
+        <div class="facet-section-header">
+          <h3 id="allKeywordFacetsHeader" class="facet-section-title">
+            All keyword facets <span id="allKeywordFacetCount" class="facet-section-count" aria-live="polite">0</span>
+          </h3>
+          <button type="button" id="closeAllKeywordFacets" class="all-keyword-facets-back">Back</button>
+        </div>
+        <div class="all-keyword-facets-controls">
+          <label for="allKeywordFacetSort">Sort by</label>
+          <select id="allKeywordFacetSort">
+            <option value="alphabetical">Alphabetical</option>
+            <option value="hits">Number of hits</option>
+          </select>
+        </div>
+        <div id="allKeywordFacetList" class="facet-section-list"></div>
+      </section>
     </aside>
 
     <section id="dateSidebar" aria-labelledby="timelineHeader">
@@ -1010,6 +1206,7 @@
         <span class="network-loading-spinner" aria-hidden="true"></span>
         <span>Updating network...</span>
       </div>
+      <div id="networkContextMenu" role="menu" aria-label="Finding aid actions" hidden></div>
     </div>
 
     <aside id="rightSidebar">
@@ -1031,11 +1228,14 @@
   </div>
 
   <script>
-    const ROWS = [{"id": "ao_1101914", "object_id": "aspace_f14f21ecf0bf71bbd0a65a2b34564ab0", "title": "General correspondence", "display_date": "1980-1983", "date_expr": "1980-1983", "begin": "1980-01-01", "end": "1983-12-31", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 folder"], "facets": ["series_ao_1101910", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_f14f21ecf0bf71bbd0a65a2b34564ab0"}, {"id": "ao_1101920", "object_id": "aspace_64e45c1e631cec56c388b7f4df1c83af", "title": "School of Communication", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101915", "kw_communication", "kw_school"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_64e45c1e631cec56c388b7f4df1c83af"}, {"id": "ao_1101921", "object_id": "aspace_9519334d0dec2f5145bbcc3e7ba16861", "title": "Search committees", "display_date": "1976-2008", "date_expr": "1976-2008", "begin": "1976-01-01", "end": "2008-12-31", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101915", "kw_committee"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_9519334d0dec2f5145bbcc3e7ba16861"}, {"id": "ao_1101961", "object_id": "aspace_d85fafdc7f2b5699207a265ea4fcf898", "title": "President's leadership retreats", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101915"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_d85fafdc7f2b5699207a265ea4fcf898"}, {"id": "ao_1101923", "object_id": "aspace_923f8ab3a3239ee592e8c93635e5f5cf", "title": "SACUA Government Relations Committee", "display_date": "1990-1991", "date_expr": "1990-1991", "begin": "1990-01-01", "end": "1991-12-31", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101915", "kw_committee", "kw_relation"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_923f8ab3a3239ee592e8c93635e5f5cf"}, {"id": "ao_1101924", "object_id": "aspace_932487f135d2d5bf7d44e2eec99cf896", "title": "University Relations Advisory Committee", "display_date": "1990", "date_expr": "1990", "begin": "1990-01-01", "end": "1990-12-31", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101915", "kw_committee", "kw_relation"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_932487f135d2d5bf7d44e2eec99cf896"}, {"id": "ao_1101925", "object_id": "aspace_4353b7b318c970140eaa39e7aacd908a", "title": "Communications Advisory Committee", "display_date": "1988", "date_expr": "1988", "begin": "1988-01-01", "end": "1988-12-31", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101915", "kw_communication", "kw_committee"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_4353b7b318c970140eaa39e7aacd908a"}, {"id": "ao_1101962", "object_id": "aspace_dfc1911252365637257bf50e16ea2967", "title": "Physical materials", "display_date": "2006-2011", "date_expr": "2006-2011", "begin": "2006-01-01", "end": "2011-12-31", "container_instance": "Box 2", "box": "[Box 2]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 19.0, "extents": ["19 folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "series_ao_1101926", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_dfc1911252365637257bf50e16ea2967"}, {"id": "ao_1101952", "object_id": "aspace_3e5c606e49c442bb6ecabd52c19e571c", "title": "NAC photographs", "display_date": "2008", "date_expr": "2008", "begin": "2008-01-01", "end": "2008-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101916", "series_ao_1101926", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_3e5c606e49c442bb6ecabd52c19e571c"}, {"id": "ao_1101927", "object_id": "aspace_78620ea4128c13633ea9b382ce47f2aa", "title": "Inter-American Press Association", "display_date": "1997-2002", "date_expr": "1997-2002", "begin": "1997-01-01", "end": "2002-12-31", "container_instance": "Box 2", "box": "[Box 2]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_78620ea4128c13633ea9b382ce47f2aa"}, {"id": "ao_1101928", "object_id": "aspace_9810f2c5498cbaa056b2882bd8685805", "title": "Columbia Journalism School Task Force", "display_date": "2002-2003", "date_expr": "2002-2003", "begin": "2002-01-01", "end": "2003-12-31", "container_instance": "Box 2", "box": "[Box 2]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 2.0, "extents": ["2 folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_school", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_9810f2c5498cbaa056b2882bd8685805"}, {"id": "ao_1101932", "object_id": "aspace_8ed846d6363d6f9935fc0d937c2f99ef", "title": "Council on Foreign Relations", "display_date": "1985-1998", "date_expr": "1985-1998", "begin": "1985-01-01", "end": "1998-12-31", "container_instance": "Box 2", "box": "[Box 2]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_relation", "kw_council", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_8ed846d6363d6f9935fc0d937c2f99ef"}, {"id": "ao_1101929", "object_id": "aspace_b372526e37b41ebcaf424b9db5a1dc51", "title": "Committee of Concerned Journalists", "display_date": "1997-2000", "date_expr": "1997-2000", "begin": "1997-01-01", "end": "2000-12-31", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_committee", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_b372526e37b41ebcaf424b9db5a1dc51"}, {"id": "ao_1101930", "object_id": "aspace_1ddfd03098b8a7c2b2e8e124f2722f94", "title": "Council of Michigan Foundations", "display_date": "1986-1997", "date_expr": "1986-1997", "begin": "1986-01-01", "end": "1997-12-31", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_council", "kw_michigan", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_1ddfd03098b8a7c2b2e8e124f2722f94"}, {"id": "ao_1101931", "object_id": "aspace_9a2f9f0198923e7c0bb001bd59bd9ec1", "title": "Hopwood Poetry Awards", "display_date": "1988-1996", "date_expr": "1988-1996", "begin": "1988-01-01", "end": "1996-12-31", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 2.0, "extents": ["2 folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_9a2f9f0198923e7c0bb001bd59bd9ec1"}, {"id": "ao_1101933", "object_id": "aspace_4e25d7b88df37740d5f4624754654393", "title": "Project on the State of the American Newspaper", "display_date": "1995-1998", "date_expr": "1995-1998", "begin": "1995-01-01", "end": "1998-12-31", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_4e25d7b88df37740d5f4624754654393"}, {"id": "ao_1101934", "object_id": "aspace_1b1c7952759269f9190253fdc88de461", "title": "Other external organizations", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_1b1c7952759269f9190253fdc88de461"}, {"id": "ao_1101954", "object_id": "aspace_936554ca9c351fbddc04603fe245b6ef", "title": "Born-digital records", "display_date": "2007-2010", "date_expr": "2007-2010", "begin": "2007-01-01", "end": "2010-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_936554ca9c351fbddc04603fe245b6ef"}, {"id": "ao_1101911", "object_id": "aspace_86f845fe87bcfcb3a0162d42d652a0dd", "title": "Teaching files", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 4", "box": "[Box 4]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": [], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_86f845fe87bcfcb3a0162d42d652a0dd"}, {"id": "ao_1101963", "object_id": "aspace_75e9a2a5727fc334fd9a6bcce69715b8", "title": "Physical materials", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 5", "box": "[Box 5]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101912", "series_ao_1101917"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_75e9a2a5727fc334fd9a6bcce69715b8"}, {"id": "ao_1101950", "object_id": "aspace_1e8107fcb00c36983cd1fa03b99aa21a", "title": "Digital correspondence and emails", "display_date": "2001-2003", "date_expr": "2001-2003", "begin": "2001-01-01", "end": "2003-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101912", "series_ao_1101917", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_1e8107fcb00c36983cd1fa03b99aa21a"}, {"id": "ao_1101953", "object_id": "aspace_54a96452717cc0cc0813bcff7cd687fa", "title": "Medical book", "display_date": "2003", "date_expr": "2003", "begin": "2003-01-01", "end": "2003-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101912", "series_ao_1101917"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_54a96452717cc0cc0813bcff7cd687fa"}, {"id": "ao_1101919", "object_id": "aspace_85e221f915a1784d7a5d0db475e82f8c", "title": "Michigan Model Care Initiative", "display_date": "2003-2008", "date_expr": "2003-2008", "begin": "2003-01-01", "end": "2008-12-31", "container_instance": "Box 5", "box": "[Box 5]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 5.0, "extents": ["5 folders, 1 expandable folders"], "facets": ["series_ao_1101912", "kw_michigan"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_85e221f915a1784d7a5d0db475e82f8c"}, {"id": "ao_1101935", "object_id": "aspace_b6ef4aeec9cd9c49cae9e421b1e04d45", "title": "U-M Genome Ethics Committee", "display_date": "1993-1995", "date_expr": "1993-1995", "begin": "1993-01-01", "end": "1995-12-31", "container_instance": "Box 5", "box": "[Box 5]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101912", "kw_committee"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_b6ef4aeec9cd9c49cae9e421b1e04d45"}, {"id": "ao_1101918", "object_id": "aspace_e4082762a0baa9cf660809cdfb49d40a", "title": "Transplant and Health Policy Center", "display_date": "1988-1992", "date_expr": "1988-1992", "begin": "1988-01-01", "end": "1992-12-31", "container_instance": "Box 6", "box": "[Box 6]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101912"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_e4082762a0baa9cf660809cdfb49d40a"}, {"id": "ao_1101964", "object_id": "aspace_51685f55d7a4f93b4a01b9d0b78b3124", "title": "Physical materials", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 7", "box": "[Box 7]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101913", "series_ao_1101936", "kw_op-ed_and_commentary"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_51685f55d7a4f93b4a01b9d0b78b3124"}, {"id": "ao_1101951", "object_id": "aspace_bcce9fd5e9dd2f2cd4346968baf12476", "title": "Dorsten", "display_date": "1999", "date_expr": "1999", "begin": "1999-01-01", "end": "1999-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101913", "series_ao_1101936", "kw_op-ed_and_commentary"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_bcce9fd5e9dd2f2cd4346968baf12476"}, {"id": "ao_1101937", "object_id": "aspace_b24d979513f9a1d576ba3a0a5062f8f6", "title": "Op-eds and commentaries, research files", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 8", "box": "[Box 8]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101913", "kw_op-ed_and_commentary"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_b24d979513f9a1d576ba3a0a5062f8f6"}];
-    const FACETS = [{"id": "series_ao_1101910", "label": "Professional activity", "count": 18, "kind": "hierarchy", "parent_id": null, "matched_hierarchy_ids": [], "direct_file_row_ids": []}, {"id": "series_ao_1101915", "label": "University of Michigan administrative work", "count": 6, "kind": "hierarchy", "parent_id": "series_ao_1101910", "matched_hierarchy_ids": [], "direct_file_row_ids": []}, {"id": "series_ao_1101916", "label": "Other organizations", "count": 10, "kind": "hierarchy", "parent_id": "series_ao_1101910", "matched_hierarchy_ids": [], "direct_file_row_ids": []}, {"id": "series_ao_1101926", "label": "International Press Institute", "count": 2, "kind": "hierarchy", "parent_id": "series_ao_1101916", "matched_hierarchy_ids": [], "direct_file_row_ids": []}, {"id": "series_ao_1101912", "label": "Health policy work", "count": 6, "kind": "hierarchy", "parent_id": null, "matched_hierarchy_ids": [], "direct_file_row_ids": []}, {"id": "series_ao_1101917", "label": "Plane crash records", "count": 3, "kind": "hierarchy", "parent_id": "series_ao_1101912", "matched_hierarchy_ids": [], "direct_file_row_ids": []}, {"id": "series_ao_1101913", "label": "Writings", "count": 3, "kind": "hierarchy", "parent_id": null, "matched_hierarchy_ids": [], "direct_file_row_ids": []}, {"id": "series_ao_1101936", "label": "Le Monde trials, French press, op-eds and commentaries", "count": 2, "kind": "hierarchy", "parent_id": "series_ao_1101913", "matched_hierarchy_ids": [], "direct_file_row_ids": []}, {"id": "kw_correspondence", "label": "correspondence", "count": 2, "kind": "keyword", "parent_id": null, "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101914", "ao_1101950"]}, {"id": "kw_communication", "label": "Communication", "count": 2, "kind": "keyword", "parent_id": null, "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101920", "ao_1101925"]}, {"id": "kw_school", "label": "School", "count": 2, "kind": "keyword", "parent_id": null, "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101920", "ao_1101928"]}, {"id": "kw_committee", "label": "Committee", "count": 6, "kind": "keyword", "parent_id": null, "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101921", "ao_1101923", "ao_1101924", "ao_1101925", "ao_1101929", "ao_1101935"]}, {"id": "kw_relation", "label": "Relations", "count": 3, "kind": "keyword", "parent_id": null, "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101923", "ao_1101924", "ao_1101932"]}, {"id": "kw_council", "label": "Council", "count": 2, "kind": "keyword", "parent_id": null, "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101930", "ao_1101932"]}, {"id": "kw_michigan", "label": "Michigan", "count": 2, "kind": "keyword", "parent_id": null, "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101919", "ao_1101930"]}, {"id": "kw_organization", "label": "organizations", "count": 10, "kind": "keyword", "parent_id": null, "matched_hierarchy_ids": ["series_ao_1101916"], "direct_file_row_ids": ["ao_1101934"]}, {"id": "kw_op-ed_and_commentary", "label": "Op-eds and commentaries", "count": 3, "kind": "keyword", "parent_id": null, "matched_hierarchy_ids": ["series_ao_1101936"], "direct_file_row_ids": ["ao_1101937"]}];
+    const ROWS = [{"id": "ao_1101914", "object_id": "aspace_f14f21ecf0bf71bbd0a65a2b34564ab0", "title": "General correspondence", "display_date": "1980-1983", "date_expr": "1980-1983", "begin": "1980-01-01", "end": "1983-12-31", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 folder"], "facets": ["series_ao_1101910", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_f14f21ecf0bf71bbd0a65a2b34564ab0"}, {"id": "ao_1101920", "object_id": "aspace_64e45c1e631cec56c388b7f4df1c83af", "title": "School of Communication", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101915", "kw_school", "kw_communication"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_64e45c1e631cec56c388b7f4df1c83af"}, {"id": "ao_1101921", "object_id": "aspace_9519334d0dec2f5145bbcc3e7ba16861", "title": "Search committees", "display_date": "1976-2008", "date_expr": "1976-2008", "begin": "1976-01-01", "end": "2008-12-31", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101915", "kw_committee"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_9519334d0dec2f5145bbcc3e7ba16861"}, {"id": "ao_1101961", "object_id": "aspace_d85fafdc7f2b5699207a265ea4fcf898", "title": "President's leadership retreats", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101915"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_d85fafdc7f2b5699207a265ea4fcf898"}, {"id": "ao_1101923", "object_id": "aspace_923f8ab3a3239ee592e8c93635e5f5cf", "title": "SACUA Government Relations Committee", "display_date": "1990-1991", "date_expr": "1990-1991", "begin": "1990-01-01", "end": "1991-12-31", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101915", "kw_committee", "kw_relation"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_923f8ab3a3239ee592e8c93635e5f5cf"}, {"id": "ao_1101924", "object_id": "aspace_932487f135d2d5bf7d44e2eec99cf896", "title": "University Relations Advisory Committee", "display_date": "1990", "date_expr": "1990", "begin": "1990-01-01", "end": "1990-12-31", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101915", "kw_committee", "kw_relation"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_932487f135d2d5bf7d44e2eec99cf896"}, {"id": "ao_1101925", "object_id": "aspace_4353b7b318c970140eaa39e7aacd908a", "title": "Communications Advisory Committee", "display_date": "1988", "date_expr": "1988", "begin": "1988-01-01", "end": "1988-12-31", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101915", "kw_communication", "kw_committee"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_4353b7b318c970140eaa39e7aacd908a"}, {"id": "ao_1101962", "object_id": "aspace_dfc1911252365637257bf50e16ea2967", "title": "Physical materials", "display_date": "2006-2011", "date_expr": "2006-2011", "begin": "2006-01-01", "end": "2011-12-31", "container_instance": "Box 2", "box": "[Box 2]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 19.0, "extents": ["19 folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "series_ao_1101926", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_dfc1911252365637257bf50e16ea2967"}, {"id": "ao_1101952", "object_id": "aspace_3e5c606e49c442bb6ecabd52c19e571c", "title": "NAC photographs", "display_date": "2008", "date_expr": "2008", "begin": "2008-01-01", "end": "2008-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101916", "series_ao_1101926", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_3e5c606e49c442bb6ecabd52c19e571c"}, {"id": "ao_1101927", "object_id": "aspace_78620ea4128c13633ea9b382ce47f2aa", "title": "Inter-American Press Association", "display_date": "1997-2002", "date_expr": "1997-2002", "begin": "1997-01-01", "end": "2002-12-31", "container_instance": "Box 2", "box": "[Box 2]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_78620ea4128c13633ea9b382ce47f2aa"}, {"id": "ao_1101928", "object_id": "aspace_9810f2c5498cbaa056b2882bd8685805", "title": "Columbia Journalism School Task Force", "display_date": "2002-2003", "date_expr": "2002-2003", "begin": "2002-01-01", "end": "2003-12-31", "container_instance": "Box 2", "box": "[Box 2]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 2.0, "extents": ["2 folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_school", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_9810f2c5498cbaa056b2882bd8685805"}, {"id": "ao_1101932", "object_id": "aspace_8ed846d6363d6f9935fc0d937c2f99ef", "title": "Council on Foreign Relations", "display_date": "1985-1998", "date_expr": "1985-1998", "begin": "1985-01-01", "end": "1998-12-31", "container_instance": "Box 2", "box": "[Box 2]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_relation", "kw_council", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_8ed846d6363d6f9935fc0d937c2f99ef"}, {"id": "ao_1101929", "object_id": "aspace_b372526e37b41ebcaf424b9db5a1dc51", "title": "Committee of Concerned Journalists", "display_date": "1997-2000", "date_expr": "1997-2000", "begin": "1997-01-01", "end": "2000-12-31", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_committee", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_b372526e37b41ebcaf424b9db5a1dc51"}, {"id": "ao_1101930", "object_id": "aspace_1ddfd03098b8a7c2b2e8e124f2722f94", "title": "Council of Michigan Foundations", "display_date": "1986-1997", "date_expr": "1986-1997", "begin": "1986-01-01", "end": "1997-12-31", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_council", "kw_michigan", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_1ddfd03098b8a7c2b2e8e124f2722f94"}, {"id": "ao_1101931", "object_id": "aspace_9a2f9f0198923e7c0bb001bd59bd9ec1", "title": "Hopwood Poetry Awards", "display_date": "1988-1996", "date_expr": "1988-1996", "begin": "1988-01-01", "end": "1996-12-31", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 2.0, "extents": ["2 folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_9a2f9f0198923e7c0bb001bd59bd9ec1"}, {"id": "ao_1101933", "object_id": "aspace_4e25d7b88df37740d5f4624754654393", "title": "Project on the State of the American Newspaper", "display_date": "1995-1998", "date_expr": "1995-1998", "begin": "1995-01-01", "end": "1998-12-31", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_4e25d7b88df37740d5f4624754654393"}, {"id": "ao_1101934", "object_id": "aspace_1b1c7952759269f9190253fdc88de461", "title": "Other external organizations", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101910", "series_ao_1101916", "kw_organization"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_1b1c7952759269f9190253fdc88de461"}, {"id": "ao_1101954", "object_id": "aspace_936554ca9c351fbddc04603fe245b6ef", "title": "Born-digital records", "display_date": "2007-2010", "date_expr": "2007-2010", "begin": "2007-01-01", "end": "2010-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101910"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_936554ca9c351fbddc04603fe245b6ef"}, {"id": "ao_1101911", "object_id": "aspace_86f845fe87bcfcb3a0162d42d652a0dd", "title": "Teaching files", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 4", "box": "[Box 4]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": [], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_86f845fe87bcfcb3a0162d42d652a0dd"}, {"id": "ao_1101963", "object_id": "aspace_75e9a2a5727fc334fd9a6bcce69715b8", "title": "Physical materials", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 5", "box": "[Box 5]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 expandable folders"], "facets": ["series_ao_1101912", "series_ao_1101917"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_75e9a2a5727fc334fd9a6bcce69715b8"}, {"id": "ao_1101950", "object_id": "aspace_1e8107fcb00c36983cd1fa03b99aa21a", "title": "Digital correspondence and emails", "display_date": "2001-2003", "date_expr": "2001-2003", "begin": "2001-01-01", "end": "2003-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101912", "series_ao_1101917", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_1e8107fcb00c36983cd1fa03b99aa21a"}, {"id": "ao_1101953", "object_id": "aspace_54a96452717cc0cc0813bcff7cd687fa", "title": "Medical book", "display_date": "2003", "date_expr": "2003", "begin": "2003-01-01", "end": "2003-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101912", "series_ao_1101917"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_54a96452717cc0cc0813bcff7cd687fa"}, {"id": "ao_1101919", "object_id": "aspace_85e221f915a1784d7a5d0db475e82f8c", "title": "Michigan Model Care Initiative", "display_date": "2003-2008", "date_expr": "2003-2008", "begin": "2003-01-01", "end": "2008-12-31", "container_instance": "Box 5", "box": "[Box 5]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 5.0, "extents": ["5 folders, 1 expandable folders"], "facets": ["series_ao_1101912", "kw_michigan"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_85e221f915a1784d7a5d0db475e82f8c"}, {"id": "ao_1101935", "object_id": "aspace_b6ef4aeec9cd9c49cae9e421b1e04d45", "title": "U-M Genome Ethics Committee", "display_date": "1993-1995", "date_expr": "1993-1995", "begin": "1993-01-01", "end": "1995-12-31", "container_instance": "Box 5", "box": "[Box 5]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101912", "kw_committee"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_b6ef4aeec9cd9c49cae9e421b1e04d45"}, {"id": "ao_1101918", "object_id": "aspace_e4082762a0baa9cf660809cdfb49d40a", "title": "Transplant and Health Policy Center", "display_date": "1988-1992", "date_expr": "1988-1992", "begin": "1988-01-01", "end": "1992-12-31", "container_instance": "Box 6", "box": "[Box 6]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101912"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_e4082762a0baa9cf660809cdfb49d40a"}, {"id": "ao_1101964", "object_id": "aspace_51685f55d7a4f93b4a01b9d0b78b3124", "title": "Physical materials", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 7", "box": "[Box 7]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101913", "series_ao_1101936", "kw_op-ed_and_commentary"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_51685f55d7a4f93b4a01b9d0b78b3124"}, {"id": "ao_1101951", "object_id": "aspace_bcce9fd5e9dd2f2cd4346968baf12476", "title": "Dorsten", "display_date": "1999", "date_expr": "1999", "begin": "1999-01-01", "end": "1999-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101913", "series_ao_1101936", "kw_op-ed_and_commentary"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_bcce9fd5e9dd2f2cd4346968baf12476"}, {"id": "ao_1101937", "object_id": "aspace_b24d979513f9a1d576ba3a0a5062f8f6", "title": "Op-eds and commentaries, research files", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 8", "box": "[Box 8]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101913", "kw_op-ed_and_commentary"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_b24d979513f9a1d576ba3a0a5062f8f6"}];
+    const FACETS = [{"id": "series_ao_1101910", "label": "Professional activity", "count": 18, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_99f54fafbca698b8a20dd953fc346a1d"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_99f54fafbca698b8a20dd953fc346a1d", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_99f54fafbca698b8a20dd953fc346a1d"}]}, {"id": "series_ao_1101915", "label": "University of Michigan administrative work", "count": 6, "kind": "hierarchy", "parent_id": "series_ao_1101910", "object_ids": ["aspace_21d1fb9f67c091e3a62e4328a4c0c3ba"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_21d1fb9f67c091e3a62e4328a4c0c3ba", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_21d1fb9f67c091e3a62e4328a4c0c3ba"}]}, {"id": "series_ao_1101916", "label": "Other organizations", "count": 10, "kind": "hierarchy", "parent_id": "series_ao_1101910", "object_ids": ["aspace_def4e8bd070d07ace0b6638abee93823"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_def4e8bd070d07ace0b6638abee93823", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_def4e8bd070d07ace0b6638abee93823"}]}, {"id": "series_ao_1101926", "label": "International Press Institute", "count": 2, "kind": "hierarchy", "parent_id": "series_ao_1101916", "object_ids": ["aspace_67cec3a17b6fe181991345789e6546f4"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_67cec3a17b6fe181991345789e6546f4", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_67cec3a17b6fe181991345789e6546f4"}]}, {"id": "series_ao_1101912", "label": "Health policy work", "count": 6, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_f8eb904bfd51de986c31ec894ce3ba1b"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_f8eb904bfd51de986c31ec894ce3ba1b", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_f8eb904bfd51de986c31ec894ce3ba1b"}]}, {"id": "series_ao_1101917", "label": "Plane crash records", "count": 3, "kind": "hierarchy", "parent_id": "series_ao_1101912", "object_ids": ["aspace_d062ec722c3fdc4b09462f1258debde7"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_d062ec722c3fdc4b09462f1258debde7", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_d062ec722c3fdc4b09462f1258debde7"}]}, {"id": "series_ao_1101913", "label": "Writings", "count": 3, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_bd35d606464d85c3601deb66d3c466b8"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_bd35d606464d85c3601deb66d3c466b8", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_bd35d606464d85c3601deb66d3c466b8"}]}, {"id": "series_ao_1101936", "label": "Le Monde trials, French press, op-eds and commentaries", "count": 2, "kind": "hierarchy", "parent_id": "series_ao_1101913", "object_ids": ["aspace_d6bdbc50fc2fcc83897395a022ce9fd0"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_d6bdbc50fc2fcc83897395a022ce9fd0", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026047_aspace_d6bdbc50fc2fcc83897395a022ce9fd0"}]}, {"id": "kw_correspondence", "label": "correspondence", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101914", "ao_1101950"], "finding_aid_links": []}, {"id": "kw_school", "label": "School", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101920", "ao_1101928"], "finding_aid_links": []}, {"id": "kw_communication", "label": "Communication", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101920", "ao_1101925"], "finding_aid_links": []}, {"id": "kw_committee", "label": "Committee", "count": 6, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101921", "ao_1101923", "ao_1101924", "ao_1101925", "ao_1101929", "ao_1101935"], "finding_aid_links": []}, {"id": "kw_relation", "label": "Relations", "count": 3, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101923", "ao_1101924", "ao_1101932"], "finding_aid_links": []}, {"id": "kw_council", "label": "Council", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101930", "ao_1101932"], "finding_aid_links": []}, {"id": "kw_michigan", "label": "Michigan", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101919", "ao_1101930"], "finding_aid_links": []}, {"id": "kw_organization", "label": "organizations", "count": 10, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": ["series_ao_1101916"], "direct_file_row_ids": ["ao_1101934"], "finding_aid_links": []}, {"id": "kw_op-ed_and_commentary", "label": "Op-eds and commentaries", "count": 3, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": ["series_ao_1101936"], "direct_file_row_ids": ["ao_1101937"], "finding_aid_links": []}];
     const DEFAULT_KEYWORD_MIN_HITS = 1;
     const FACET_SPOTLIGHT_GROUPING_THRESHOLD = 100;
+    const FACET_COLLAPSE_THRESHOLD = 100;
+    const COLLAPSE_TOP_LEVEL_FACETS_BY_DEFAULT = ROWS.length > FACET_COLLAPSE_THRESHOLD;
     const FACETS_BY_ID = new Map(FACETS.map(facet => [facet.id, facet]));
+    const ROWS_BY_ID = new Map(ROWS.map(row => [row.id, row]));
     const availableDates = ["1976-01-01", "1980-01-01", "1983-12-31", "1985-01-01", "1986-01-01", "1988-01-01", "1988-12-31", "1990-01-01", "1990-12-31", "1991-12-31", "1992-12-31", "1993-01-01", "1995-01-01", "1995-12-31", "1996-12-31", "1997-01-01", "1997-12-31", "1998-12-31", "1999-01-01", "1999-12-31", "2000-12-31", "2001-01-01", "2002-01-01", "2002-12-31", "2003-01-01", "2003-12-31", "2006-01-01", "2007-01-01", "2008-01-01", "2008-12-31", "2010-12-31", "2011-12-31"];
 
     const container = document.getElementById('container');
@@ -1044,17 +1244,25 @@
     const timelineToggle = document.getElementById('timelineToggle');
     const clearFacets = document.getElementById('clearFacets');
     const findingAidLink = document.getElementById('findingAidLink');
+    const networkContextMenu = document.getElementById('networkContextMenu');
     const themeToggle = document.getElementById('themeToggle');
     const settingsButton = document.getElementById('settingsButton');
     const settingsPanel = document.getElementById('settingsPanel');
     const keywordMinHitsInput = document.getElementById('keywordMinHits');
     const keywordMinHitsError = document.getElementById('keywordMinHitsError');
+    const facetSections = document.getElementById('facetSections');
     const hierarchyFacetList = document.getElementById('hierarchyFacetList');
     const keywordFacetList = document.getElementById('keywordFacetList');
     const keywordFacetSort = document.getElementById('keywordFacetSort');
     const keywordFacetCount = document.getElementById('keywordFacetCount');
     const keywordSortAlphabetical = document.getElementById('keywordSortAlphabetical');
     const keywordSortConnections = document.getElementById('keywordSortConnections');
+    const viewAllKeywordFacets = document.getElementById('viewAllKeywordFacets');
+    const allKeywordFacetsView = document.getElementById('allKeywordFacetsView');
+    const allKeywordFacetCount = document.getElementById('allKeywordFacetCount');
+    const allKeywordFacetList = document.getElementById('allKeywordFacetList');
+    const allKeywordFacetSort = document.getElementById('allKeywordFacetSort');
+    const closeAllKeywordFacets = document.getElementById('closeAllKeywordFacets');
     const rowList = document.getElementById('rowList');
     const rowCount = document.getElementById('rowCount');
     const emptyState = document.getElementById('emptyState');
@@ -1128,6 +1336,7 @@
     let networkNodeDataSet = new vis.DataSet();
     const network = new vis.Network(container, { nodes: networkNodeDataSet, edges: [] }, options);
     container.appendChild(networkLoading);
+    container.appendChild(networkContextMenu);
     network.on('stabilizationIterationsDone', hideNetworkLoading);
     let spotlightAnimationPin = null;
     let spotlightFocusAnimating = false;
@@ -1164,6 +1373,8 @@
     const KEYWORD_INACTIVE_FACETS_KEY = `rhizomatica-keyword-inactive-facets:${window.location.pathname}`;
     let keywordMinHits = DEFAULT_KEYWORD_MIN_HITS;
     let inactiveKeywordFacetIds = new Set();
+    const addedKeywordFacetIds = new Set();
+    const removedKeywordFacetIds = new Set();
     try {
       const savedKeywordMinHits = Number(localStorage.getItem(KEYWORD_MIN_HITS_KEY));
       if (Number.isInteger(savedKeywordMinHits) && savedKeywordMinHits >= 1) {
@@ -1187,16 +1398,25 @@
     }
     keywordMinHitsInput.value = keywordMinHits;
 
+    function isKeywordFacetInWidget(facet) {
+      return !removedKeywordFacetIds.has(facet.id) &&
+        (facet.count >= keywordMinHits || addedKeywordFacetIds.has(facet.id));
+    }
+
     function getKeywordFacetsAboveThreshold() {
       return FACETS.filter(facet =>
-        facet.kind === 'keyword' && facet.count >= keywordMinHits
+        facet.kind === 'keyword' &&
+        isKeywordFacetInWidget(facet)
       );
     }
 
     function getActiveFacets() {
       return FACETS.filter(facet =>
         facet.kind !== 'keyword' ||
-        (facet.count >= keywordMinHits && !inactiveKeywordFacetIds.has(facet.id))
+        (
+          isKeywordFacetInWidget(facet) &&
+          !inactiveKeywordFacetIds.has(facet.id)
+        )
       );
     }
     const THEME_PALETTES = {
@@ -1372,6 +1592,111 @@
     const ROW_FONT_SIZE_HIGHLIGHTED = 12;
     let groupedRowsByNodeId = new Map();
     let hoveredGroupNodeId = null;
+    function hideNetworkContextMenu() {
+      networkContextMenu.hidden = true;
+    }
+
+    function getNetworkContextLinks(nodeId) {
+      const groupedNode = groupedRowsByNodeId.get(nodeId);
+      let links = [];
+      if (groupedNode) {
+        links = groupedNode.rows
+          .filter(row => row.finding_aid_url && row.object_id)
+          .map(row => ({
+            object_id: row.object_id,
+            label: row.title || row.id,
+            url: row.finding_aid_url
+          }));
+      } else {
+        const row = ROWS_BY_ID.get(nodeId);
+        if (row && row.finding_aid_url && row.object_id) {
+          links = [{
+            object_id: row.object_id,
+            label: row.title || row.id,
+            url: row.finding_aid_url
+          }];
+        } else {
+          const facet = FACETS_BY_ID.get(nodeId);
+          links = facet ? (facet.finding_aid_links || []) : [];
+        }
+      }
+
+      const seenUrls = new Set();
+      return links.filter(link => {
+        if (!link.url || seenUrls.has(link.url)) return false;
+        seenUrls.add(link.url);
+        return true;
+      });
+    }
+
+    function showFindingAidContextMenu(event, nodeId, pointer = null) {
+      const links = nodeId === null ? [] : getNetworkContextLinks(nodeId);
+      if (!links.length || !event) {
+        hideNetworkContextMenu();
+        return;
+      }
+
+      if (typeof event.preventDefault === 'function') event.preventDefault();
+      networkContextMenu.replaceChildren();
+      links.forEach(link => {
+        const item = document.createElement('a');
+        item.className = 'network-context-menu-item';
+        item.href = link.url;
+        item.target = '_blank';
+        item.rel = 'noopener';
+        item.setAttribute('role', 'menuitem');
+        item.textContent = links.length === 1
+          ? 'View in Finding Aid'
+          : `View in Finding Aid: ${link.label} (${link.object_id})`;
+        item.addEventListener('click', hideNetworkContextMenu);
+        networkContextMenu.appendChild(item);
+      });
+
+      networkContextMenu.hidden = false;
+      const bounds = container.getBoundingClientRect();
+      const x = Number.isFinite(event.clientX)
+        ? event.clientX
+        : bounds.left + (pointer ? pointer.x : 8);
+      const y = Number.isFinite(event.clientY)
+        ? event.clientY
+        : bounds.top + (pointer ? pointer.y : 8);
+      const menuBounds = networkContextMenu.getBoundingClientRect();
+      networkContextMenu.style.left =
+        `${Math.max(8, Math.min(x, window.innerWidth - menuBounds.width - 8))}px`;
+      networkContextMenu.style.top =
+        `${Math.max(8, Math.min(y, window.innerHeight - menuBounds.height - 8))}px`;
+      networkContextMenu.querySelector('a')?.focus();
+    }
+
+    function showNetworkContextMenu(params) {
+      const pointer = params.pointer && params.pointer.DOM;
+      const nodeId = params.nodes && params.nodes.length === 1
+        ? params.nodes[0]
+        : (pointer ? network.getNodeAt(pointer) : null);
+      showFindingAidContextMenu(params.event, nodeId, pointer);
+    }
+
+    network.on('oncontext', showNetworkContextMenu);
+    document.addEventListener('contextmenu', event => {
+      if (!(event.target instanceof Element)) return;
+      const target = event.target.closest(
+        '[data-row-id], [data-facet-id], [data-related-facet]'
+      );
+      if (!target) return;
+      const nodeId = target.dataset.rowId ||
+        target.dataset.facetId ||
+        target.dataset.relatedFacet;
+      showFindingAidContextMenu(event, nodeId);
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!networkContextMenu.contains(event.target)) hideNetworkContextMenu();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') hideNetworkContextMenu();
+    });
+    document.addEventListener('scroll', hideNetworkContextMenu, true);
+    window.addEventListener('resize', hideNetworkContextMenu);
+
     const maxExtentValue = ROWS.reduce((maximum, row) => Math.max(maximum, row.extent_value || 0), 0);
 
     function rowNodeSize(row, highlighted) {
@@ -1541,6 +1866,21 @@
     );
     const expandedTopLevelFacetIds = new Set();
 
+    function resetTopLevelFacetExpansion() {
+      expandedTopLevelFacetIds.clear();
+      if (!COLLAPSE_TOP_LEVEL_FACETS_BY_DEFAULT) {
+        COLLAPSIBLE_ROOT_FACET_IDS.forEach(rootId => expandedTopLevelFacetIds.add(rootId));
+      }
+    }
+
+    function isTopLevelFacetExpansionAtDefault() {
+      if (COLLAPSE_TOP_LEVEL_FACETS_BY_DEFAULT) return expandedTopLevelFacetIds.size === 0;
+      return expandedTopLevelFacetIds.size === COLLAPSIBLE_ROOT_FACET_IDS.size &&
+        Array.from(COLLAPSIBLE_ROOT_FACET_IDS).every(rootId => expandedTopLevelFacetIds.has(rootId));
+    }
+
+    resetTopLevelFacetExpansion();
+
     function isFacetBranchExpanded(facetId) {
       const rootId = TOP_LEVEL_FACET_ID_BY_ID.get(facetId);
       return !COLLAPSIBLE_ROOT_FACET_IDS.has(rootId) || expandedTopLevelFacetIds.has(rootId);
@@ -1609,12 +1949,21 @@
       );
     }
 
+    function getRowKeywordFacetIds(row, activeFacetIds, visibleFacetSet) {
+      return row.facets.filter(fid =>
+        FACETS_BY_ID.get(fid)?.kind === 'keyword' &&
+        activeFacetIds.has(fid) &&
+        visibleFacetSet.has(fid)
+      ).sort();
+    }
+
     function getRowFacetTargets(
       row,
       visibleFacetSet,
       activeFacetIds,
       keywordSpotlighted,
-      groupKeywordSpotlightRows = false
+      groupKeywordSpotlightRows = false,
+      groupHierarchySpotlightRows = false
     ) {
       if (keywordSpotlighted) {
         const hierarchyFacets = row.facets.filter(fid => FACETS_BY_ID.get(fid)?.kind === 'hierarchy');
@@ -1640,6 +1989,18 @@
           .filter(fid => row.facets.includes(fid));
         return [hierarchyFacet, ...rowKeywordFacets]
           .filter((fid, index, all) => fid && visibleFacetSet.has(fid) && all.indexOf(fid) === index);
+      }
+
+      if (groupHierarchySpotlightRows) {
+        const selectedHierarchyFacetIds = Array.from(selectedFacetIds).filter(
+          fid => FACETS_BY_ID.get(fid)?.kind === 'hierarchy' &&
+            row.facets.includes(fid) &&
+            visibleFacetSet.has(fid)
+        );
+        return [
+          ...selectedHierarchyFacetIds,
+          ...getRowKeywordFacetIds(row, activeFacetIds, visibleFacetSet)
+        ];
       }
 
       const rowFacetIds = new Set(row.facets);
@@ -1745,6 +2106,9 @@
       const visibleFacetSet = new Set(facetNodes.map(n => n.id));
       const groupKeywordSpotlightRows = keywordSpotlighted &&
         networkRows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD;
+      const groupHierarchySpotlightRows = !keywordSpotlighted &&
+        hasHierarchySpotlight() &&
+        networkRows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD;
       const rowFacetTargets = new Map();
       const groupsByConnection = new Map();
       networkRows.forEach(row => {
@@ -1753,9 +2117,10 @@
           visibleFacetSet,
           activeFacetIds,
           keywordSpotlighted,
-          groupKeywordSpotlightRows
+          groupKeywordSpotlightRows,
+          groupHierarchySpotlightRows
         );
-        const edgeTargets = groupKeywordSpotlightRows
+        const edgeTargets = groupKeywordSpotlightRows || groupHierarchySpotlightRows
           ? getRowFacetTargets(row, visibleFacetSet, activeFacetIds, keywordSpotlighted)
           : groupingTargets;
         rowFacetTargets.set(row.id, edgeTargets);
@@ -1777,9 +2142,9 @@
       groupsByConnection.forEach(group => {
         if (
           group.rows.length < 2 ||
-          (keywordSpotlighted
-            ? !groupKeywordSpotlightRows
-            : group.facetIds.some(fid => selectedFacetIds.has(fid)))
+          (!groupKeywordSpotlightRows &&
+            !groupHierarchySpotlightRows &&
+            group.facetIds.some(fid => selectedFacetIds.has(fid)))
         ) return;
         const edgeFacetIds = new Set(group.facetIds);
         group.rows.forEach(row => {
@@ -2117,9 +2482,30 @@
       keywordFacetCount.textContent = keywordFacets.length;
       keywordSortAlphabetical.classList.toggle('active', !keywordFacetSort.checked);
       keywordSortConnections.classList.toggle('active', keywordFacetSort.checked);
+      allKeywordFacetSort.value = keywordFacetSort.checked ? 'hits' : 'alphabetical';
       keywordFacetList.innerHTML = keywordFacets.length
         ? keywordFacets.map(facet => facetButton(facet)).join('')
         : '<div class="detail-panel empty">No keyword facets match the current spotlight.</div>';
+
+      const allKeywordFacets = FACETS
+        .filter(facet => facet.kind === 'keyword')
+        .sort((a, b) => {
+          const alphabeticalOrder = a.label.localeCompare(b.label);
+          if (keywordFacetSort.checked) {
+            return b.count - a.count || alphabeticalOrder;
+          }
+          return alphabeticalOrder;
+        });
+      allKeywordFacetCount.textContent = allKeywordFacets.length;
+      allKeywordFacetList.innerHTML = allKeywordFacets.length
+        ? allKeywordFacets.map(facet => `
+          <div class="all-keyword-facet-row">
+            <span class="all-keyword-facet-label">${escapeHtml(facet.label)}</span>
+            <span class="all-keyword-facet-count">${facet.count} ${facet.count === 1 ? 'hit' : 'hits'}</span>
+            <button type="button" class="all-keyword-facet-add ${isKeywordFacetInWidget(facet) ? 'in-widget' : ''}" data-keyword-widget-toggle="${escapeHtml(facet.id)}" aria-label="${isKeywordFacetInWidget(facet) ? 'Remove' : 'Add'} ${escapeHtml(facet.label)} ${isKeywordFacetInWidget(facet) ? 'from' : 'to'} keyword facets" title="${isKeywordFacetInWidget(facet) ? 'Remove from' : 'Add to'} keyword facets">${isKeywordFacetInWidget(facet) ? '−' : '+'}</button>
+          </div>
+        `).join('')
+        : '<div class="detail-panel empty">No keyword facets are available.</div>';
 
       [hierarchyFacetList, keywordFacetList].forEach(list => {
         list.querySelectorAll('[data-facet-id]').forEach(btn => {
@@ -2131,6 +2517,43 @@
             network.releaseNode();
             render();
           });
+        });
+      });
+
+      allKeywordFacetList.querySelectorAll('[data-keyword-widget-toggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const facetId = btn.dataset.keywordWidgetToggle;
+          const facet = FACETS_BY_ID.get(facetId);
+          if (!facet || facet.kind !== 'keyword') return;
+
+          if (isKeywordFacetInWidget(facet)) {
+            addedKeywordFacetIds.delete(facetId);
+            if (facet.count >= keywordMinHits) {
+              removedKeywordFacetIds.add(facetId);
+            } else {
+              removedKeywordFacetIds.delete(facetId);
+            }
+            selectedFacetIds.delete(facetId);
+          } else {
+            addedKeywordFacetIds.add(facetId);
+            removedKeywordFacetIds.delete(facetId);
+            inactiveKeywordFacetIds.delete(facetId);
+            selectedFacetIds.clear();
+            selectedFacetIds.add(facetId);
+            try {
+              localStorage.setItem(
+                KEYWORD_INACTIVE_FACETS_KEY,
+                JSON.stringify(Array.from(inactiveKeywordFacetIds))
+              );
+            } catch (e) {
+              console.warn('Unable to save keyword facet states.', e);
+            }
+          }
+          selectedRowId = null;
+          hoveredRowId = null;
+          network.releaseNode();
+          hoveredGroupNodeId = null;
+          render();
         });
       });
 
@@ -2245,7 +2668,12 @@
       };
 
       const keywordSpotlighted = hasKeywordSpotlight();
-      if (selectedFacetIds.size && rows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD && !keywordSpotlighted) {
+      if (
+        selectedFacetIds.size &&
+        rows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD &&
+        !keywordSpotlighted &&
+        !hasHierarchySpotlight()
+      ) {
         const activeFacetIds = new Set(getActiveFacets().map(facet => facet.id));
         const visibleFacetSet = new Set();
         rows.forEach(row => row.facets.forEach(facetId => {
@@ -2355,31 +2783,11 @@
           `;
         }
       } else if (hasHierarchySpotlight() && rows.length) {
-        const selectedHierarchyFacets = Array.from(selectedFacetIds)
-          .map(facetId => FACETS_BY_ID.get(facetId))
-          .filter(facet => facet?.kind === 'hierarchy');
-        const hierarchyRows = new Map();
-        rows.forEach(row => {
-          const matchingHierarchyFacets = selectedHierarchyFacets
-            .filter(facet => row.facets.includes(facet.id))
-            .sort((a, b) => getHierarchyPath(b.id).length - getHierarchyPath(a.id).length);
-          const hierarchyFacet = matchingHierarchyFacets[0];
-          if (!hierarchyFacet) return;
-          if (!hierarchyRows.has(hierarchyFacet.id)) hierarchyRows.set(hierarchyFacet.id, []);
-          hierarchyRows.get(hierarchyFacet.id).push(row);
-        });
-
-        const hierarchyGroups = Array.from(hierarchyRows, ([hierarchyId, groupRows]) => ({
-          hierarchyId,
-          rows: groupRows,
-          path: getHierarchyPath(hierarchyId).map(facetLabel).join(' > ')
-        })).sort((a, b) => a.path.localeCompare(b.path));
-        rowList.innerHTML = hierarchyGroups.map(group => `
-          <details class="related-match-group" open>
-            <summary><span>${escapeHtml(group.path)}</span><span class="related-match-count">${group.rows.length}</span></summary>
-            <div class="related-match-items">${group.rows.map(renderRow).join('')}</div>
-          </details>
-        `).join('');
+        if (rows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD) {
+          renderLazySpotlightGroups([{ label: 'Matching files', rows }]);
+        } else {
+          rowList.innerHTML = rows.map(renderRow).join('');
+        }
       } else {
         rowList.innerHTML = rows.map(renderRow).join('');
       }
@@ -2532,9 +2940,13 @@
       }
 
       if (params.nodes.length === 0 && params.edges.length === 0) {
-        if (!selectedFacetIds.size && !expandedTopLevelFacetIds.size && !expandedHierarchyFacetIds.size) return;
+        if (
+          !selectedFacetIds.size &&
+          isTopLevelFacetExpansionAtDefault() &&
+          !expandedHierarchyFacetIds.size
+        ) return;
         selectedFacetIds.clear();
-        expandedTopLevelFacetIds.clear();
+        resetTopLevelFacetExpansion();
         expandedHierarchyFacetIds.clear();
         selectedRowId = null;
         hoveredRowId = null;
@@ -2617,7 +3029,11 @@
       }
       selectedFacetIds.forEach(facetId => {
         const facet = FACETS_BY_ID.get(facetId);
-        if (facet?.kind === 'keyword' && facet.count < keywordMinHits) {
+        if (
+          facet?.kind === 'keyword' &&
+          facet.count < keywordMinHits &&
+          !addedKeywordFacetIds.has(facetId)
+        ) {
           selectedFacetIds.delete(facetId);
         }
       });
@@ -2626,7 +3042,7 @@
 
     clearFacets.addEventListener('click', function() {
       selectedFacetIds.clear();
-      expandedTopLevelFacetIds.clear();
+      resetTopLevelFacetExpansion();
       expandedHierarchyFacetIds.clear();
       selectedRowId = null;
       hoveredRowId = null;
@@ -2635,7 +3051,22 @@
       render();
     });
 
+    viewAllKeywordFacets.addEventListener('click', () => {
+      facetSections.hidden = true;
+      allKeywordFacetsView.hidden = false;
+      renderFacetList(getVisibleRows());
+    });
+
+    closeAllKeywordFacets.addEventListener('click', () => {
+      allKeywordFacetsView.hidden = true;
+      facetSections.hidden = false;
+    });
+
     keywordFacetSort.addEventListener('change', () => renderFacetList(getVisibleRows()));
+    allKeywordFacetSort.addEventListener('change', () => {
+      keywordFacetSort.checked = allKeywordFacetSort.value === 'hits';
+      renderFacetList(getVisibleRows());
+    });
 
     if (slider.noUiSlider) {
       slider.noUiSlider.on('update', render);

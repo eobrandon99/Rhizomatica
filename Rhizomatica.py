@@ -47,6 +47,7 @@ DEFAULT_CONFIG = {
     "facet_redundancy_ratio": 0.7,
     "finding_aid_url_base": "https://findingaids.lib.umich.edu",
     "facet_spotlight_grouping_threshold": 100,
+    "facet_collapse_threshold": 100,
 }
 
 # Stopwords affect keyword candidate selection and acronym matching, not the
@@ -59,7 +60,7 @@ STOPWORDS = frozenset(
     over under again further once here there when where why how all any
     both each few more most other some such only own same other include includes also see consists consist related relates
     material materials series sub-series sub additionally moreover beyond circa included many specifically specific et al
-    i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx etc misc miscellaneous
+    i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx etc misc miscellaneous out
     vol
     """.split()
 )
@@ -80,8 +81,14 @@ GENERIC_WORDS = frozenset(
 
 C_LEVEL_RE = re.compile(r"^c\d*$")
 WORD_RE = re.compile(r"[a-zA-Z'’]+")
-KEYWORD_WORD_RE = re.compile(r"[a-zA-Z0-9'’]+(?:-[a-zA-Z0-9'’]+)*")
-SEGMENT_SPLIT_RE = re.compile(r"[,:;()\[\]\"/]+|\.\s+")
+KEYWORD_WORD_RE = re.compile(
+    r"[a-zA-Z0-9'’]+(?:[-‐‑‒–—−][a-zA-Z0-9'’]+)*|[^\w\s.]|_"
+)
+KEYWORD_SPECIAL_CHAR_RE = re.compile(r"[^a-zA-Z0-9\s]")
+# Keep periods on middle initials when they sit between capitalized name words.
+SEGMENT_SPLIT_RE = re.compile(
+    r"[,:;()\[\]\"]+|(?<!\b[A-Z])\.\s+|\.\s+(?![A-Z])"
+)
 # Dotted abbreviations like "U.S." or "U.S.A." have no space between the
 # periods, so they'd otherwise tokenize as separate single letters ("U",
 # "S") that never meet the single-word length filter. Collapse them to
@@ -91,7 +98,7 @@ ABBREVIATION_RE = re.compile(r"\b(?:[A-Za-z]\.){2,}(?![A-Za-z])")
 PARENTHETICAL_ACRONYM_RE = re.compile(r"\(([A-Z][A-Z.]{1,})\)")
 AO_URI_RE = re.compile(r"/archival_objects/(\d+)")
 EXTENT_NUMBER_RE = re.compile(r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
-MAX_NGRAM = 4
+MAX_NGRAM = 6
 MAX_ACRONYM_EXPANSION_NGRAM = 8
 COLLECTION_TITLE_DESCRIPTORS = frozenset({"record", "paper", "collection"})
 
@@ -250,7 +257,7 @@ def hierarchy_facet_id(node, fallback_title, facets_by_id):
 
 def walk(
     node, ancestor_facets, inherited_date, rows, row_ids, facets_by_id,
-    hierarchy_parent_by_id, counter
+    hierarchy_parent_by_id, facet_object_ids_by_id, counter
 ):
     children = [child for child in node if C_LEVEL_RE.match(local_tag(child))]
     did_fields = extract_did_fields(node)
@@ -301,6 +308,9 @@ def walk(
     else:
         facet_id = hierarchy_facet_id(node, did_fields["title"] or f"series_{len(facets_by_id) + 1}", facets_by_id)
         facets_by_id[facet_id] = did_fields["title"] or facet_id
+        object_id = node.get("id", "")
+        if object_id:
+            facet_object_ids_by_id.setdefault(facet_id, []).append(object_id)
         hierarchy_parent_by_id[facet_id] = ancestor_facets[-1] if ancestor_facets else None
         next_ancestor_facets = ancestor_facets + [facet_id]
         next_inherited_date = inherited_date
@@ -308,7 +318,7 @@ def walk(
     for child in children:
         walk(
             child, next_ancestor_facets, next_inherited_date, rows, row_ids,
-            facets_by_id, hierarchy_parent_by_id, counter
+            facets_by_id, hierarchy_parent_by_id, facet_object_ids_by_id, counter
         )
 
 
@@ -317,8 +327,7 @@ def normalize_abbreviations(text):
 
 
 def tokenize_title_segments(title):
-    """Split a title into word-sequences, breaking at punctuation so n-grams
-    never bridge across it (e.g. "Guide, UM" in "...Guide, UM EXPRES 1.0")."""
+    """Split at structural punctuation while retaining meaningful symbols."""
     title = normalize_abbreviations(title)
     segments = []
     for chunk in SEGMENT_SPLIT_RE.split(title):
@@ -391,8 +400,12 @@ IRREGULAR_SINGULARS = {
 
 def normalize_keyword_word(word):
     """Normalize English possessives and common noun plurals to singular."""
-    if "-" in word:
-        return "-".join(normalize_keyword_word(part) for part in word.split("-"))
+    if any(dash in word for dash in "-‐‑‒–—−"):
+        parts = re.split(r"([-‐‑‒–—−])", word)
+        return "".join(
+            part if part in "-‐‑‒–—−" else normalize_keyword_word(part)
+            for part in parts
+        )
 
     base = word
     has_singular_possessive = base.lower().endswith(("'s", "’s"))
@@ -565,8 +578,48 @@ def match_person_names(source, aliases_by_first):
     return matches
 
 
+PERSON_GIVEN_NAME_NICKNAMES = {"chris": "christopher"}
+
+
+def build_person_nickname_aliases(candidate_rows, candidate_label):
+    canonical_chunks_by_name = defaultdict(set)
+    for candidate in candidate_rows:
+        words = candidate_label[candidate].split()
+        if (
+            len(candidate) >= 2
+            and len(words) == len(candidate)
+            and all(word[:1].isupper() for word in words)
+        ):
+            canonical_chunks_by_name[(candidate[0], candidate[-1])].add(
+                candidate
+            )
+
+    aliases = {}
+    for chunk in candidate_rows:
+        if len(chunk) != 2 or chunk[0] not in PERSON_GIVEN_NAME_NICKNAMES:
+            continue
+        alias_words = candidate_label[chunk].split()
+        if len(alias_words) != 2 or not all(
+            word[:1].isupper() for word in alias_words
+        ):
+            continue
+
+        canonical_given = PERSON_GIVEN_NAME_NICKNAMES[chunk[0]]
+        canonical_matches = canonical_chunks_by_name[
+            (canonical_given, chunk[-1])
+        ]
+        if len(canonical_matches) == 1:
+            aliases[chunk] = next(iter(canonical_matches))
+    return aliases
+
+
 def ngram_facet_id(chunk):
-    parts = [re.sub(r"[^a-z0-9-]+", "", w) or "x" for w in chunk]
+    parts = [
+        word
+        if re.fullmatch(r"[a-z0-9-]+", word)
+        else "~" + ".".join(f"{ord(char):x}" for char in word) + "~"
+        for word in chunk
+    ]
     return "kw_" + "_".join(parts)
 
 
@@ -745,6 +798,9 @@ def extract_keyword_facets(
         chunk: candidate_label_spellings[(chunk, max(forms, key=forms.get))]
         for chunk, forms in candidate_label_counts.items()
     }
+    nickname_aliases = build_person_nickname_aliases(
+        candidate_rows, candidate_label
+    )
 
     def is_entity(chunk):
         if len(chunk) > 1:
@@ -782,6 +838,13 @@ def extract_keyword_facets(
                         matched_person_keys = person_keys & qualifying
                         if matched_person_keys:
                             matched_chunks.update(matched_person_keys)
+                            step = length
+                            break
+                        continue
+                    nickname_person_key = nickname_aliases.get(chunk)
+                    if nickname_person_key:
+                        if nickname_person_key in qualifying:
+                            matched_chunks.add(nickname_person_key)
                             step = length
                             break
                         continue
@@ -1033,7 +1096,10 @@ def merge_duplicate_facets(rows, facets_by_id):
 
     groups = defaultdict(list)
     for facet_id, row_ids in row_sets_by_facet.items():
-        if facet_id.startswith("kw_"):
+        if (
+            facet_id.startswith("kw_")
+            and not KEYWORD_SPECIAL_CHAR_RE.search(facets_by_id[facet_id])
+        ):
             groups[frozenset(row_ids)].append(facet_id)
 
     id_remap = {}
@@ -1061,11 +1127,15 @@ def build_records(root, facet_redundancy_ratio):
     row_ids = set()
     facets_by_id = {}
     hierarchy_parent_by_id = {}
+    facet_object_ids_by_id = defaultdict(list)
     counter = [0]
     if dsc is not None:
         for child in dsc:
             if C_LEVEL_RE.match(local_tag(child)):
-                walk(child, [], None, rows, row_ids, facets_by_id, hierarchy_parent_by_id, counter)
+                walk(
+                    child, [], None, rows, row_ids, facets_by_id,
+                    hierarchy_parent_by_id, facet_object_ids_by_id, counter
+                )
 
     rows_by_hierarchy_facet = defaultdict(set)
     for row in rows:
@@ -1115,6 +1185,7 @@ def build_records(root, facet_redundancy_ratio):
             "count": facet_counts.get(facet_id, 0),
             "kind": "keyword" if facet_id.startswith("kw_") else "hierarchy",
             "parent_id": hierarchy_parent_by_id.get(facet_id),
+            "object_ids": facet_object_ids_by_id.get(facet_id, []),
             "matched_hierarchy_ids": sorted(keyword_hierarchy_links.get(facet_id, ())),
             "direct_file_row_ids": sorted(
                 keyword_file_matches.get(facet_id, ())
@@ -1210,6 +1281,40 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     #settingsPanel[hidden] {
       display: none;
     }
+    #networkContextMenu {
+      position: fixed;
+      z-index: 1200;
+      min-width: 190px;
+      max-width: 340px;
+      padding: 4px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      background: #fff;
+      color: #222;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    }
+    #networkContextMenu[hidden] {
+      display: none;
+    }
+    .network-context-menu-item {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .network-context-menu-item:hover,
+    .network-context-menu-item:focus {
+      outline: none;
+      background: #e8f0fe;
+    }
     .settings-label {
       display: flex;
       align-items: center;
@@ -1245,6 +1350,17 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       background: rgba(17,24,39,0.97);
       border-color: #475569;
       color: #e5e7eb;
+    }
+
+    body[data-theme="dark"] #networkContextMenu {
+      background: #111827;
+      border-color: #475569;
+      color: #e5e7eb;
+    }
+
+    body[data-theme="dark"] .network-context-menu-item:hover,
+    body[data-theme="dark"] .network-context-menu-item:focus {
+      background: #334155;
     }
 
     body[data-theme="dark"] #keywordMinHitsHelp {
@@ -1439,6 +1555,9 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       gap: 8px;
       min-height: 0;
     }
+    #facetSections[hidden] {
+      display: none;
+    }
     .facet-section {
       display: flex;
       flex-direction: column;
@@ -1450,6 +1569,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     }
     .facet-section-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
@@ -1469,6 +1589,98 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: #555;
+    }
+    .facet-view-all-button,
+    .all-keyword-facets-back {
+      flex: 0 0 auto;
+      padding: 3px 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: #334155;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .facet-view-all-button:hover,
+    .all-keyword-facets-back:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+    .all-keyword-facets-view {
+      display: flex;
+      flex: 1 1 0;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+    }
+    #allKeywordFacetsView[hidden] {
+      display: none;
+    }
+    .all-keyword-facets-controls {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 7px 8px;
+      border-bottom: 1px solid #e0e0e0;
+      color: #555;
+      font-size: 11px;
+    }
+    .all-keyword-facets-controls select {
+      padding: 3px 5px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      background: #fff;
+      color: #334155;
+      font-size: 11px;
+    }
+    .all-keyword-facet-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .all-keyword-facet-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-size: 12px;
+    }
+    .all-keyword-facet-count {
+      flex: 0 0 auto;
+      color: #64748b;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .all-keyword-facet-add {
+      display: grid;
+      flex: 0 0 28px;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      padding: 0;
+      border: 1px solid #7952a3;
+      border-radius: 6px;
+      background: #f4edfb;
+      color: #5b3585;
+      font-size: 19px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .all-keyword-facet-add:hover {
+      background: #e6d8f4;
+    }
+    .all-keyword-facet-add.in-widget {
+      border-color: #9ca3af;
+      background: #e5e7eb;
+      color: #6b7280;
+    }
+    .all-keyword-facet-add.in-widget:hover {
+      border-color: #6b7280;
+      background: #d1d5db;
     }
     .facet-section-count {
       display: inline-flex;
@@ -1969,6 +2181,44 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     body[data-theme="dark"] .facet-section-title {
       color: #cbd5e1;
     }
+    body[data-theme="dark"] .all-keyword-facets-view {
+      border-color: #334155;
+    }
+    body[data-theme="dark"] .all-keyword-facets-controls {
+      border-bottom-color: #334155;
+      color: #cbd5e1;
+    }
+    body[data-theme="dark"] .facet-view-all-button,
+    body[data-theme="dark"] .all-keyword-facets-back,
+    body[data-theme="dark"] .all-keyword-facets-controls select {
+      background: #111827;
+      border-color: #475569;
+      color: #e5e7eb;
+    }
+    body[data-theme="dark"] .facet-view-all-button:hover,
+    body[data-theme="dark"] .all-keyword-facets-back:hover {
+      background: #1e293b;
+      border-color: #64748b;
+    }
+    body[data-theme="dark"] .all-keyword-facet-count {
+      color: #94a3b8;
+    }
+    body[data-theme="dark"] .all-keyword-facet-add {
+      background: #3b2b50;
+      border-color: #a884d2;
+      color: #f2e8ff;
+    }
+    body[data-theme="dark"] .all-keyword-facet-add:hover {
+      background: #4a3563;
+    }
+    body[data-theme="dark"] .all-keyword-facet-add.in-widget {
+      border-color: #6b7280;
+      background: #374151;
+      color: #d1d5db;
+    }
+    body[data-theme="dark"] .all-keyword-facet-add.in-widget:hover {
+      background: #4b5563;
+    }
     body[data-theme="dark"] .detail-panel.empty {
       background: transparent;
       color: #94a3b8;
@@ -2127,10 +2377,27 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
               </label>
               <span id="keywordSortConnections" class="facet-sort-option">Hi-Lo</span>
             </div>
+            <button type="button" id="viewAllKeywordFacets" class="facet-view-all-button">View all</button>
           </div>
           <div id="keywordFacetList" class="facet-section-list"></div>
         </section>
       </div>
+      <section id="allKeywordFacetsView" class="all-keyword-facets-view" aria-labelledby="allKeywordFacetsHeader" hidden>
+        <div class="facet-section-header">
+          <h3 id="allKeywordFacetsHeader" class="facet-section-title">
+            All keyword facets <span id="allKeywordFacetCount" class="facet-section-count" aria-live="polite">0</span>
+          </h3>
+          <button type="button" id="closeAllKeywordFacets" class="all-keyword-facets-back">Back</button>
+        </div>
+        <div class="all-keyword-facets-controls">
+          <label for="allKeywordFacetSort">Sort by</label>
+          <select id="allKeywordFacetSort">
+            <option value="alphabetical">Alphabetical</option>
+            <option value="hits">Number of hits</option>
+          </select>
+        </div>
+        <div id="allKeywordFacetList" class="facet-section-list"></div>
+      </section>
     </aside>
 
     <section id="dateSidebar" aria-labelledby="timelineHeader">
@@ -2148,6 +2415,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
         <span class="network-loading-spinner" aria-hidden="true"></span>
         <span>Updating network...</span>
       </div>
+      <div id="networkContextMenu" role="menu" aria-label="Finding aid actions" hidden></div>
     </div>
 
     <aside id="rightSidebar">
@@ -2173,7 +2441,10 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     const FACETS = __FACETS__;
     const DEFAULT_KEYWORD_MIN_HITS = __DEFAULT_KEYWORD_MIN_HITS__;
     const FACET_SPOTLIGHT_GROUPING_THRESHOLD = __FACET_SPOTLIGHT_GROUPING_THRESHOLD__;
+    const FACET_COLLAPSE_THRESHOLD = __FACET_COLLAPSE_THRESHOLD__;
+    const COLLAPSE_TOP_LEVEL_FACETS_BY_DEFAULT = ROWS.length > FACET_COLLAPSE_THRESHOLD;
     const FACETS_BY_ID = new Map(FACETS.map(facet => [facet.id, facet]));
+    const ROWS_BY_ID = new Map(ROWS.map(row => [row.id, row]));
     const availableDates = __DATES__;
 
     const container = document.getElementById('container');
@@ -2182,17 +2453,25 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     const timelineToggle = document.getElementById('timelineToggle');
     const clearFacets = document.getElementById('clearFacets');
     const findingAidLink = document.getElementById('findingAidLink');
+    const networkContextMenu = document.getElementById('networkContextMenu');
     const themeToggle = document.getElementById('themeToggle');
     const settingsButton = document.getElementById('settingsButton');
     const settingsPanel = document.getElementById('settingsPanel');
     const keywordMinHitsInput = document.getElementById('keywordMinHits');
     const keywordMinHitsError = document.getElementById('keywordMinHitsError');
+    const facetSections = document.getElementById('facetSections');
     const hierarchyFacetList = document.getElementById('hierarchyFacetList');
     const keywordFacetList = document.getElementById('keywordFacetList');
     const keywordFacetSort = document.getElementById('keywordFacetSort');
     const keywordFacetCount = document.getElementById('keywordFacetCount');
     const keywordSortAlphabetical = document.getElementById('keywordSortAlphabetical');
     const keywordSortConnections = document.getElementById('keywordSortConnections');
+    const viewAllKeywordFacets = document.getElementById('viewAllKeywordFacets');
+    const allKeywordFacetsView = document.getElementById('allKeywordFacetsView');
+    const allKeywordFacetCount = document.getElementById('allKeywordFacetCount');
+    const allKeywordFacetList = document.getElementById('allKeywordFacetList');
+    const allKeywordFacetSort = document.getElementById('allKeywordFacetSort');
+    const closeAllKeywordFacets = document.getElementById('closeAllKeywordFacets');
     const rowList = document.getElementById('rowList');
     const rowCount = document.getElementById('rowCount');
     const emptyState = document.getElementById('emptyState');
@@ -2266,6 +2545,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     let networkNodeDataSet = new vis.DataSet();
     const network = new vis.Network(container, { nodes: networkNodeDataSet, edges: [] }, options);
     container.appendChild(networkLoading);
+    container.appendChild(networkContextMenu);
     network.on('stabilizationIterationsDone', hideNetworkLoading);
     let spotlightAnimationPin = null;
     let spotlightFocusAnimating = false;
@@ -2302,6 +2582,8 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     const KEYWORD_INACTIVE_FACETS_KEY = `rhizomatica-keyword-inactive-facets:${window.location.pathname}`;
     let keywordMinHits = DEFAULT_KEYWORD_MIN_HITS;
     let inactiveKeywordFacetIds = new Set();
+    const addedKeywordFacetIds = new Set();
+    const removedKeywordFacetIds = new Set();
     try {
       const savedKeywordMinHits = Number(localStorage.getItem(KEYWORD_MIN_HITS_KEY));
       if (Number.isInteger(savedKeywordMinHits) && savedKeywordMinHits >= 1) {
@@ -2325,16 +2607,25 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     }
     keywordMinHitsInput.value = keywordMinHits;
 
+    function isKeywordFacetInWidget(facet) {
+      return !removedKeywordFacetIds.has(facet.id) &&
+        (facet.count >= keywordMinHits || addedKeywordFacetIds.has(facet.id));
+    }
+
     function getKeywordFacetsAboveThreshold() {
       return FACETS.filter(facet =>
-        facet.kind === 'keyword' && facet.count >= keywordMinHits
+        facet.kind === 'keyword' &&
+        isKeywordFacetInWidget(facet)
       );
     }
 
     function getActiveFacets() {
       return FACETS.filter(facet =>
         facet.kind !== 'keyword' ||
-        (facet.count >= keywordMinHits && !inactiveKeywordFacetIds.has(facet.id))
+        (
+          isKeywordFacetInWidget(facet) &&
+          !inactiveKeywordFacetIds.has(facet.id)
+        )
       );
     }
     const THEME_PALETTES = {
@@ -2510,6 +2801,111 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     const ROW_FONT_SIZE_HIGHLIGHTED = 12;
     let groupedRowsByNodeId = new Map();
     let hoveredGroupNodeId = null;
+    function hideNetworkContextMenu() {
+      networkContextMenu.hidden = true;
+    }
+
+    function getNetworkContextLinks(nodeId) {
+      const groupedNode = groupedRowsByNodeId.get(nodeId);
+      let links = [];
+      if (groupedNode) {
+        links = groupedNode.rows
+          .filter(row => row.finding_aid_url && row.object_id)
+          .map(row => ({
+            object_id: row.object_id,
+            label: row.title || row.id,
+            url: row.finding_aid_url
+          }));
+      } else {
+        const row = ROWS_BY_ID.get(nodeId);
+        if (row && row.finding_aid_url && row.object_id) {
+          links = [{
+            object_id: row.object_id,
+            label: row.title || row.id,
+            url: row.finding_aid_url
+          }];
+        } else {
+          const facet = FACETS_BY_ID.get(nodeId);
+          links = facet ? (facet.finding_aid_links || []) : [];
+        }
+      }
+
+      const seenUrls = new Set();
+      return links.filter(link => {
+        if (!link.url || seenUrls.has(link.url)) return false;
+        seenUrls.add(link.url);
+        return true;
+      });
+    }
+
+    function showFindingAidContextMenu(event, nodeId, pointer = null) {
+      const links = nodeId === null ? [] : getNetworkContextLinks(nodeId);
+      if (!links.length || !event) {
+        hideNetworkContextMenu();
+        return;
+      }
+
+      if (typeof event.preventDefault === 'function') event.preventDefault();
+      networkContextMenu.replaceChildren();
+      links.forEach(link => {
+        const item = document.createElement('a');
+        item.className = 'network-context-menu-item';
+        item.href = link.url;
+        item.target = '_blank';
+        item.rel = 'noopener';
+        item.setAttribute('role', 'menuitem');
+        item.textContent = links.length === 1
+          ? 'View in Finding Aid'
+          : `View in Finding Aid: ${link.label} (${link.object_id})`;
+        item.addEventListener('click', hideNetworkContextMenu);
+        networkContextMenu.appendChild(item);
+      });
+
+      networkContextMenu.hidden = false;
+      const bounds = container.getBoundingClientRect();
+      const x = Number.isFinite(event.clientX)
+        ? event.clientX
+        : bounds.left + (pointer ? pointer.x : 8);
+      const y = Number.isFinite(event.clientY)
+        ? event.clientY
+        : bounds.top + (pointer ? pointer.y : 8);
+      const menuBounds = networkContextMenu.getBoundingClientRect();
+      networkContextMenu.style.left =
+        `${Math.max(8, Math.min(x, window.innerWidth - menuBounds.width - 8))}px`;
+      networkContextMenu.style.top =
+        `${Math.max(8, Math.min(y, window.innerHeight - menuBounds.height - 8))}px`;
+      networkContextMenu.querySelector('a')?.focus();
+    }
+
+    function showNetworkContextMenu(params) {
+      const pointer = params.pointer && params.pointer.DOM;
+      const nodeId = params.nodes && params.nodes.length === 1
+        ? params.nodes[0]
+        : (pointer ? network.getNodeAt(pointer) : null);
+      showFindingAidContextMenu(params.event, nodeId, pointer);
+    }
+
+    network.on('oncontext', showNetworkContextMenu);
+    document.addEventListener('contextmenu', event => {
+      if (!(event.target instanceof Element)) return;
+      const target = event.target.closest(
+        '[data-row-id], [data-facet-id], [data-related-facet]'
+      );
+      if (!target) return;
+      const nodeId = target.dataset.rowId ||
+        target.dataset.facetId ||
+        target.dataset.relatedFacet;
+      showFindingAidContextMenu(event, nodeId);
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!networkContextMenu.contains(event.target)) hideNetworkContextMenu();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') hideNetworkContextMenu();
+    });
+    document.addEventListener('scroll', hideNetworkContextMenu, true);
+    window.addEventListener('resize', hideNetworkContextMenu);
+
     const maxExtentValue = ROWS.reduce((maximum, row) => Math.max(maximum, row.extent_value || 0), 0);
 
     function rowNodeSize(row, highlighted) {
@@ -2679,6 +3075,21 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     );
     const expandedTopLevelFacetIds = new Set();
 
+    function resetTopLevelFacetExpansion() {
+      expandedTopLevelFacetIds.clear();
+      if (!COLLAPSE_TOP_LEVEL_FACETS_BY_DEFAULT) {
+        COLLAPSIBLE_ROOT_FACET_IDS.forEach(rootId => expandedTopLevelFacetIds.add(rootId));
+      }
+    }
+
+    function isTopLevelFacetExpansionAtDefault() {
+      if (COLLAPSE_TOP_LEVEL_FACETS_BY_DEFAULT) return expandedTopLevelFacetIds.size === 0;
+      return expandedTopLevelFacetIds.size === COLLAPSIBLE_ROOT_FACET_IDS.size &&
+        Array.from(COLLAPSIBLE_ROOT_FACET_IDS).every(rootId => expandedTopLevelFacetIds.has(rootId));
+    }
+
+    resetTopLevelFacetExpansion();
+
     function isFacetBranchExpanded(facetId) {
       const rootId = TOP_LEVEL_FACET_ID_BY_ID.get(facetId);
       return !COLLAPSIBLE_ROOT_FACET_IDS.has(rootId) || expandedTopLevelFacetIds.has(rootId);
@@ -2747,12 +3158,21 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       );
     }
 
+    function getRowKeywordFacetIds(row, activeFacetIds, visibleFacetSet) {
+      return row.facets.filter(fid =>
+        FACETS_BY_ID.get(fid)?.kind === 'keyword' &&
+        activeFacetIds.has(fid) &&
+        visibleFacetSet.has(fid)
+      ).sort();
+    }
+
     function getRowFacetTargets(
       row,
       visibleFacetSet,
       activeFacetIds,
       keywordSpotlighted,
-      groupKeywordSpotlightRows = false
+      groupKeywordSpotlightRows = false,
+      groupHierarchySpotlightRows = false
     ) {
       if (keywordSpotlighted) {
         const hierarchyFacets = row.facets.filter(fid => FACETS_BY_ID.get(fid)?.kind === 'hierarchy');
@@ -2778,6 +3198,18 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
           .filter(fid => row.facets.includes(fid));
         return [hierarchyFacet, ...rowKeywordFacets]
           .filter((fid, index, all) => fid && visibleFacetSet.has(fid) && all.indexOf(fid) === index);
+      }
+
+      if (groupHierarchySpotlightRows) {
+        const selectedHierarchyFacetIds = Array.from(selectedFacetIds).filter(
+          fid => FACETS_BY_ID.get(fid)?.kind === 'hierarchy' &&
+            row.facets.includes(fid) &&
+            visibleFacetSet.has(fid)
+        );
+        return [
+          ...selectedHierarchyFacetIds,
+          ...getRowKeywordFacetIds(row, activeFacetIds, visibleFacetSet)
+        ];
       }
 
       const rowFacetIds = new Set(row.facets);
@@ -2883,6 +3315,9 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       const visibleFacetSet = new Set(facetNodes.map(n => n.id));
       const groupKeywordSpotlightRows = keywordSpotlighted &&
         networkRows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD;
+      const groupHierarchySpotlightRows = !keywordSpotlighted &&
+        hasHierarchySpotlight() &&
+        networkRows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD;
       const rowFacetTargets = new Map();
       const groupsByConnection = new Map();
       networkRows.forEach(row => {
@@ -2891,9 +3326,10 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
           visibleFacetSet,
           activeFacetIds,
           keywordSpotlighted,
-          groupKeywordSpotlightRows
+          groupKeywordSpotlightRows,
+          groupHierarchySpotlightRows
         );
-        const edgeTargets = groupKeywordSpotlightRows
+        const edgeTargets = groupKeywordSpotlightRows || groupHierarchySpotlightRows
           ? getRowFacetTargets(row, visibleFacetSet, activeFacetIds, keywordSpotlighted)
           : groupingTargets;
         rowFacetTargets.set(row.id, edgeTargets);
@@ -2915,9 +3351,9 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       groupsByConnection.forEach(group => {
         if (
           group.rows.length < 2 ||
-          (keywordSpotlighted
-            ? !groupKeywordSpotlightRows
-            : group.facetIds.some(fid => selectedFacetIds.has(fid)))
+          (!groupKeywordSpotlightRows &&
+            !groupHierarchySpotlightRows &&
+            group.facetIds.some(fid => selectedFacetIds.has(fid)))
         ) return;
         const edgeFacetIds = new Set(group.facetIds);
         group.rows.forEach(row => {
@@ -3255,9 +3691,30 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       keywordFacetCount.textContent = keywordFacets.length;
       keywordSortAlphabetical.classList.toggle('active', !keywordFacetSort.checked);
       keywordSortConnections.classList.toggle('active', keywordFacetSort.checked);
+      allKeywordFacetSort.value = keywordFacetSort.checked ? 'hits' : 'alphabetical';
       keywordFacetList.innerHTML = keywordFacets.length
         ? keywordFacets.map(facet => facetButton(facet)).join('')
         : '<div class="detail-panel empty">No keyword facets match the current spotlight.</div>';
+
+      const allKeywordFacets = FACETS
+        .filter(facet => facet.kind === 'keyword')
+        .sort((a, b) => {
+          const alphabeticalOrder = a.label.localeCompare(b.label);
+          if (keywordFacetSort.checked) {
+            return b.count - a.count || alphabeticalOrder;
+          }
+          return alphabeticalOrder;
+        });
+      allKeywordFacetCount.textContent = allKeywordFacets.length;
+      allKeywordFacetList.innerHTML = allKeywordFacets.length
+        ? allKeywordFacets.map(facet => `
+          <div class="all-keyword-facet-row">
+            <span class="all-keyword-facet-label">${escapeHtml(facet.label)}</span>
+            <span class="all-keyword-facet-count">${facet.count} ${facet.count === 1 ? 'hit' : 'hits'}</span>
+            <button type="button" class="all-keyword-facet-add ${isKeywordFacetInWidget(facet) ? 'in-widget' : ''}" data-keyword-widget-toggle="${escapeHtml(facet.id)}" aria-label="${isKeywordFacetInWidget(facet) ? 'Remove' : 'Add'} ${escapeHtml(facet.label)} ${isKeywordFacetInWidget(facet) ? 'from' : 'to'} keyword facets" title="${isKeywordFacetInWidget(facet) ? 'Remove from' : 'Add to'} keyword facets">${isKeywordFacetInWidget(facet) ? '−' : '+'}</button>
+          </div>
+        `).join('')
+        : '<div class="detail-panel empty">No keyword facets are available.</div>';
 
       [hierarchyFacetList, keywordFacetList].forEach(list => {
         list.querySelectorAll('[data-facet-id]').forEach(btn => {
@@ -3269,6 +3726,43 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
             network.releaseNode();
             render();
           });
+        });
+      });
+
+      allKeywordFacetList.querySelectorAll('[data-keyword-widget-toggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const facetId = btn.dataset.keywordWidgetToggle;
+          const facet = FACETS_BY_ID.get(facetId);
+          if (!facet || facet.kind !== 'keyword') return;
+
+          if (isKeywordFacetInWidget(facet)) {
+            addedKeywordFacetIds.delete(facetId);
+            if (facet.count >= keywordMinHits) {
+              removedKeywordFacetIds.add(facetId);
+            } else {
+              removedKeywordFacetIds.delete(facetId);
+            }
+            selectedFacetIds.delete(facetId);
+          } else {
+            addedKeywordFacetIds.add(facetId);
+            removedKeywordFacetIds.delete(facetId);
+            inactiveKeywordFacetIds.delete(facetId);
+            selectedFacetIds.clear();
+            selectedFacetIds.add(facetId);
+            try {
+              localStorage.setItem(
+                KEYWORD_INACTIVE_FACETS_KEY,
+                JSON.stringify(Array.from(inactiveKeywordFacetIds))
+              );
+            } catch (e) {
+              console.warn('Unable to save keyword facet states.', e);
+            }
+          }
+          selectedRowId = null;
+          hoveredRowId = null;
+          network.releaseNode();
+          hoveredGroupNodeId = null;
+          render();
         });
       });
 
@@ -3383,7 +3877,12 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       };
 
       const keywordSpotlighted = hasKeywordSpotlight();
-      if (selectedFacetIds.size && rows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD && !keywordSpotlighted) {
+      if (
+        selectedFacetIds.size &&
+        rows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD &&
+        !keywordSpotlighted &&
+        !hasHierarchySpotlight()
+      ) {
         const activeFacetIds = new Set(getActiveFacets().map(facet => facet.id));
         const visibleFacetSet = new Set();
         rows.forEach(row => row.facets.forEach(facetId => {
@@ -3493,31 +3992,11 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
           `;
         }
       } else if (hasHierarchySpotlight() && rows.length) {
-        const selectedHierarchyFacets = Array.from(selectedFacetIds)
-          .map(facetId => FACETS_BY_ID.get(facetId))
-          .filter(facet => facet?.kind === 'hierarchy');
-        const hierarchyRows = new Map();
-        rows.forEach(row => {
-          const matchingHierarchyFacets = selectedHierarchyFacets
-            .filter(facet => row.facets.includes(facet.id))
-            .sort((a, b) => getHierarchyPath(b.id).length - getHierarchyPath(a.id).length);
-          const hierarchyFacet = matchingHierarchyFacets[0];
-          if (!hierarchyFacet) return;
-          if (!hierarchyRows.has(hierarchyFacet.id)) hierarchyRows.set(hierarchyFacet.id, []);
-          hierarchyRows.get(hierarchyFacet.id).push(row);
-        });
-
-        const hierarchyGroups = Array.from(hierarchyRows, ([hierarchyId, groupRows]) => ({
-          hierarchyId,
-          rows: groupRows,
-          path: getHierarchyPath(hierarchyId).map(facetLabel).join(' > ')
-        })).sort((a, b) => a.path.localeCompare(b.path));
-        rowList.innerHTML = hierarchyGroups.map(group => `
-          <details class="related-match-group" open>
-            <summary><span>${escapeHtml(group.path)}</span><span class="related-match-count">${group.rows.length}</span></summary>
-            <div class="related-match-items">${group.rows.map(renderRow).join('')}</div>
-          </details>
-        `).join('');
+        if (rows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD) {
+          renderLazySpotlightGroups([{ label: 'Matching files', rows }]);
+        } else {
+          rowList.innerHTML = rows.map(renderRow).join('');
+        }
       } else {
         rowList.innerHTML = rows.map(renderRow).join('');
       }
@@ -3670,9 +4149,13 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       }
 
       if (params.nodes.length === 0 && params.edges.length === 0) {
-        if (!selectedFacetIds.size && !expandedTopLevelFacetIds.size && !expandedHierarchyFacetIds.size) return;
+        if (
+          !selectedFacetIds.size &&
+          isTopLevelFacetExpansionAtDefault() &&
+          !expandedHierarchyFacetIds.size
+        ) return;
         selectedFacetIds.clear();
-        expandedTopLevelFacetIds.clear();
+        resetTopLevelFacetExpansion();
         expandedHierarchyFacetIds.clear();
         selectedRowId = null;
         hoveredRowId = null;
@@ -3755,7 +4238,11 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       }
       selectedFacetIds.forEach(facetId => {
         const facet = FACETS_BY_ID.get(facetId);
-        if (facet?.kind === 'keyword' && facet.count < keywordMinHits) {
+        if (
+          facet?.kind === 'keyword' &&
+          facet.count < keywordMinHits &&
+          !addedKeywordFacetIds.has(facetId)
+        ) {
           selectedFacetIds.delete(facetId);
         }
       });
@@ -3764,7 +4251,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 
     clearFacets.addEventListener('click', function() {
       selectedFacetIds.clear();
-      expandedTopLevelFacetIds.clear();
+      resetTopLevelFacetExpansion();
       expandedHierarchyFacetIds.clear();
       selectedRowId = null;
       hoveredRowId = null;
@@ -3773,7 +4260,22 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       render();
     });
 
+    viewAllKeywordFacets.addEventListener('click', () => {
+      facetSections.hidden = true;
+      allKeywordFacetsView.hidden = false;
+      renderFacetList(getVisibleRows());
+    });
+
+    closeAllKeywordFacets.addEventListener('click', () => {
+      allKeywordFacetsView.hidden = true;
+      facetSections.hidden = false;
+    });
+
     keywordFacetSort.addEventListener('change', () => renderFacetList(getVisibleRows()));
+    allKeywordFacetSort.addEventListener('change', () => {
+      keywordFacetSort.checked = allKeywordFacetSort.value === 'hits';
+      renderFacetList(getVisibleRows());
+    });
 
     if (slider.noUiSlider) {
       slider.noUiSlider.on('update', render);
@@ -3818,6 +4320,7 @@ def build_html(
     facets,
     default_min_keyword_hits=None,
     facet_spotlight_grouping_threshold=None,
+    facet_collapse_threshold=None,
 ):
     if default_min_keyword_hits is None:
         default_min_keyword_hits = default_keyword_min_hits(facets)
@@ -3829,6 +4332,14 @@ def build_html(
         or facet_spotlight_grouping_threshold < 1
     ):
         raise ValueError("Facet spotlight grouping threshold must be a positive whole number.")
+    if facet_collapse_threshold is None:
+        facet_collapse_threshold = DEFAULT_CONFIG["facet_collapse_threshold"]
+    if (
+        isinstance(facet_collapse_threshold, bool)
+        or not isinstance(facet_collapse_threshold, int)
+        or facet_collapse_threshold < 1
+    ):
+        raise ValueError("Facet collapse threshold must be a positive whole number.")
     dates = sorted({d for row in rows for d in [row['begin'], row['end']] if d})
 
     def script_json(value):
@@ -3847,6 +4358,7 @@ def build_html(
         "__FACET_SPOTLIGHT_GROUPING_THRESHOLD__",
         str(facet_spotlight_grouping_threshold),
     )
+    html = html.replace("__FACET_COLLAPSE_THRESHOLD__", str(facet_collapse_threshold))
     html = html.replace("__DATES__", script_json(dates))
     return html
 
@@ -3855,6 +4367,22 @@ def finding_aid_url(base_url, ead_id, object_id):
     if not base_url or not ead_id or not object_id:
         return ""
     return f"{base_url.rstrip('/')}/catalog/{ead_id}_{object_id}"
+
+
+def assign_finding_aid_links(rows, facets, base_url, ead_id):
+    for row in rows:
+        row["finding_aid_url"] = finding_aid_url(
+            base_url, ead_id, row["object_id"]
+        )
+
+    for facet in facets:
+        facet["finding_aid_links"] = []
+        for object_id in facet.get("object_ids", []):
+            url = finding_aid_url(base_url, ead_id, object_id)
+            if url:
+                facet["finding_aid_links"].append(
+                    {"object_id": object_id, "url": url}
+                )
 
 
 def main(argv=None):
@@ -3905,10 +4433,9 @@ def main(argv=None):
             if not rows:
                 raise ValueError("input produced no file-level rows to render")
             ead_id = text_of(root.find(".//eadid"))
-            for row in rows:
-                row["finding_aid_url"] = finding_aid_url(
-                    config["finding_aid_url_base"], ead_id, row["object_id"]
-                )
+            assign_finding_aid_links(
+                rows, facets, config["finding_aid_url_base"], ead_id
+            )
 
             default_min_keyword_hits = default_keyword_min_hits(facets)
             if args.keyword_min_count is not None:
@@ -3921,6 +4448,7 @@ def main(argv=None):
                 facets,
                 default_min_keyword_hits,
                 config["facet_spotlight_grouping_threshold"],
+                config["facet_collapse_threshold"],
             )
             output_path.write_text(html, encoding="utf-8")
         except (ET.ParseError, OSError, ValueError) as exc:

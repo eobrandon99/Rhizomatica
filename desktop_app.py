@@ -71,6 +71,18 @@ def validate_config(config: dict) -> dict:
     if threshold < 1:
         raise ValueError("Facet spotlight grouping threshold must be a positive whole number.")
 
+    collapse_threshold = config.get(
+        "facet_collapse_threshold",
+        rhizomatica.DEFAULT_CONFIG["facet_collapse_threshold"],
+    )
+    if isinstance(collapse_threshold, bool) or not isinstance(collapse_threshold, (int, str)):
+        raise ValueError("Facet collapse threshold must be a positive whole number.")
+    if isinstance(collapse_threshold, str) and not collapse_threshold.strip().isdigit():
+        raise ValueError("Facet collapse threshold must be a positive whole number.")
+    collapse_threshold = int(collapse_threshold)
+    if collapse_threshold < 1:
+        raise ValueError("Facet collapse threshold must be a positive whole number.")
+
     finding_aid_url_base = config.get("finding_aid_url_base", "")
     if not isinstance(finding_aid_url_base, str):
         raise ValueError("Finding aid URL base must be text.")
@@ -85,6 +97,7 @@ def validate_config(config: dict) -> dict:
     validated = dict(config)
     validated["facet_redundancy_ratio"] = redundancy_ratio
     validated["facet_spotlight_grouping_threshold"] = threshold
+    validated["facet_collapse_threshold"] = collapse_threshold
     validated["finding_aid_url_base"] = finding_aid_url_base
     return validated
 
@@ -141,18 +154,19 @@ def generate_rhizome(input_path: Path, output_path: Path, config: dict) -> tuple
         raise ValueError("This finding aid has no file-level records to visualize.")
 
     ead_id = rhizomatica.text_of(root.find(".//eadid"))
-    for row in rows:
-        row["finding_aid_url"] = rhizomatica.finding_aid_url(
-            validated_config["finding_aid_url_base"],
-            ead_id,
-            row["object_id"],
-        )
+    rhizomatica.assign_finding_aid_links(
+        rows,
+        facets,
+        validated_config["finding_aid_url_base"],
+        ead_id,
+    )
 
     html = rhizomatica.build_html(
         title,
         rows,
         facets,
         facet_spotlight_grouping_threshold=validated_config["facet_spotlight_grouping_threshold"],
+        facet_collapse_threshold=validated_config["facet_collapse_threshold"],
     )
     output_path.write_text(html, encoding="utf-8")
     return len(rows), len(facets)
@@ -264,20 +278,33 @@ class RhizomaticaApp:
             wraplength=600,
         ).grid(row=6, column=0, sticky="w", pady=(0, 16))
 
-        ttk.Label(tab, text="Finding aid URL base").grid(
+        ttk.Label(tab, text="Facet collapse threshold").grid(
             row=7, column=0, sticky="w"
+        )
+        self.facet_collapse_threshold_value = tk.StringVar()
+        ttk.Entry(tab, textvariable=self.facet_collapse_threshold_value, width=18).grid(
+            row=8, column=0, sticky="w", pady=(4, 4)
+        )
+        ttk.Label(
+            tab,
+            text="Collapse top-level hierarchy branches by default for collections with more files than this number.",
+            wraplength=600,
+        ).grid(row=9, column=0, sticky="w", pady=(0, 16))
+
+        ttk.Label(tab, text="Finding aid URL base").grid(
+            row=10, column=0, sticky="w"
         )
         self.finding_aid_url_value = tk.StringVar()
         ttk.Entry(tab, textvariable=self.finding_aid_url_value, width=60).grid(
-            row=8, column=0, sticky="ew", pady=(4, 4)
+            row=11, column=0, sticky="ew", pady=(4, 4)
         )
         ttk.Label(
             tab,
             text="Used to create finding-aid links. Leave blank to omit these links.",
             wraplength=600,
-        ).grid(row=9, column=0, sticky="w", pady=(0, 16))
+        ).grid(row=12, column=0, sticky="w", pady=(0, 16))
         ttk.Button(tab, text="Save settings", command=self._save_settings).grid(
-            row=10, column=0, sticky="w"
+            row=13, column=0, sticky="w"
         )
 
     def _show_config(self) -> None:
@@ -285,6 +312,7 @@ class RhizomaticaApp:
         self.spotlight_grouping_threshold_value.set(
             str(self.config["facet_spotlight_grouping_threshold"])
         )
+        self.facet_collapse_threshold_value.set(str(self.config["facet_collapse_threshold"]))
         self.finding_aid_url_value.set(self.config["finding_aid_url_base"])
 
     def _choose_input(self) -> None:
@@ -308,6 +336,7 @@ class RhizomaticaApp:
             next_config["facet_spotlight_grouping_threshold"] = (
                 self.spotlight_grouping_threshold_value.get()
             )
+            next_config["facet_collapse_threshold"] = self.facet_collapse_threshold_value.get()
             next_config["finding_aid_url_base"] = self.finding_aid_url_value.get()
             next_config = validate_config(next_config)
             save_desktop_config(next_config)
