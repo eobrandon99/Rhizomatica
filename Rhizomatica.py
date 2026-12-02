@@ -46,6 +46,7 @@ OUTPUT_DIR = Path(__file__).with_name("output")
 DEFAULT_CONFIG = {
     "facet_redundancy_ratio": 0.7,
     "finding_aid_url_base": "https://findingaids.lib.umich.edu",
+    "facet_spotlight_grouping_threshold": 100,
 }
 
 # Stopwords affect keyword candidate selection and acronym matching, not the
@@ -934,7 +935,12 @@ def normalize_label(label):
     return re.sub(r"\s+", " ", label.strip().lower())
 
 
-def propagate_embedded_facet_memberships(rows, facets_by_id):
+def propagate_embedded_facet_memberships(
+    rows,
+    facets_by_id,
+    keyword_hierarchy_links=None,
+    keyword_file_matches=None,
+):
   words_by_facet = {
     facet_id: tuple(KEYWORD_WORD_RE.findall(normalize_label(label)))
     for facet_id, label in facets_by_id.items()
@@ -963,6 +969,14 @@ def propagate_embedded_facet_memberships(rows, facets_by_id):
         target_facets = rows_by_id[row_id]["facets"]
         if target_id not in target_facets:
           target_facets.append(target_id)
+      if keyword_hierarchy_links is not None:
+        keyword_hierarchy_links.setdefault(target_id, set()).update(
+          keyword_hierarchy_links.get(source_id, ())
+        )
+      if keyword_file_matches is not None:
+        keyword_file_matches.setdefault(target_id, set()).update(
+          keyword_file_matches.get(source_id, ())
+        )
 
 
 def merge_same_label_facets(rows, facets_by_id):
@@ -1079,7 +1093,12 @@ def build_records(root, facet_redundancy_ratio):
     id_remap = merge_acronym_facets(rows, facets_by_id)
     remap_keyword_metadata(keyword_hierarchy_links, id_remap)
     remap_keyword_metadata(keyword_file_matches, id_remap)
-    propagate_embedded_facet_memberships(rows, facets_by_id)
+    propagate_embedded_facet_memberships(
+        rows,
+        facets_by_id,
+        keyword_hierarchy_links,
+        keyword_file_matches,
+    )
     id_remap = merge_duplicate_facets(rows, facets_by_id)
     remap_keyword_metadata(keyword_hierarchy_links, id_remap)
     remap_keyword_metadata(keyword_file_matches, id_remap)
@@ -1099,7 +1118,6 @@ def build_records(root, facet_redundancy_ratio):
             "matched_hierarchy_ids": sorted(keyword_hierarchy_links.get(facet_id, ())),
             "direct_file_row_ids": sorted(
                 keyword_file_matches.get(facet_id, ())
-                if facet_id in keyword_hierarchy_links else ()
             ),
         }
         for facet_id, label in facets_by_id.items()
@@ -2154,6 +2172,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     const ROWS = __ROWS__;
     const FACETS = __FACETS__;
     const DEFAULT_KEYWORD_MIN_HITS = __DEFAULT_KEYWORD_MIN_HITS__;
+    const FACET_SPOTLIGHT_GROUPING_THRESHOLD = __FACET_SPOTLIGHT_GROUPING_THRESHOLD__;
     const FACETS_BY_ID = new Map(FACETS.map(facet => [facet.id, facet]));
     const availableDates = __DATES__;
 
@@ -2728,6 +2747,48 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       );
     }
 
+    function getRowFacetTargets(
+      row,
+      visibleFacetSet,
+      activeFacetIds,
+      keywordSpotlighted,
+      groupKeywordSpotlightRows = false
+    ) {
+      if (keywordSpotlighted) {
+        const hierarchyFacets = row.facets.filter(fid => FACETS_BY_ID.get(fid)?.kind === 'hierarchy');
+        const immediateHierarchyFacet = hierarchyFacets[hierarchyFacets.length - 1];
+        if (!groupKeywordSpotlightRows) {
+          const rowKeywordFacets = row.facets.filter(
+            fid => FACETS_BY_ID.get(fid)?.kind === 'keyword'
+          );
+          return [immediateHierarchyFacet, ...rowKeywordFacets]
+            .filter((fid, index, all) => fid && visibleFacetSet.has(fid) && all.indexOf(fid) === index);
+        }
+
+        const selectedKeywordFacets = Array.from(selectedFacetIds)
+          .map(fid => FACETS_BY_ID.get(fid))
+          .filter(facet => facet?.kind === 'keyword');
+        const matchingHierarchyFacets = selectedKeywordFacets
+          .flatMap(facet => facet.matched_hierarchy_ids || [])
+          .filter((fid, index, all) => row.facets.includes(fid) && all.indexOf(fid) === index)
+          .sort((a, b) => getHierarchyPath(b).length - getHierarchyPath(a).length);
+        const hierarchyFacet = matchingHierarchyFacets[0] || immediateHierarchyFacet;
+        const rowKeywordFacets = selectedKeywordFacets
+          .map(facet => facet.id)
+          .filter(fid => row.facets.includes(fid));
+        return [hierarchyFacet, ...rowKeywordFacets]
+          .filter((fid, index, all) => fid && visibleFacetSet.has(fid) && all.indexOf(fid) === index);
+      }
+
+      const rowFacetIds = new Set(row.facets);
+      return row.facets.filter(fid => {
+        if (!isFacetNodeVisible(fid) || !visibleFacetSet.has(fid)) return false;
+        const hasVisibleMoreSpecificRowFacet = (FACET_CHILDREN_BY_PARENT.get(fid) || [])
+          .some(childId => rowFacetIds.has(childId) && activeFacetIds.has(childId) && isFacetNodeVisible(childId));
+        return !hasVisibleMoreSpecificRowFacet;
+      });
+    }
+
     function buildNetworkData(rows, matchingRows) {
       const visibleFacetIds = new Set();
       const activeFacetIds = new Set(getActiveFacets().map(facet => facet.id));
@@ -2820,33 +2881,27 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       });
 
       const visibleFacetSet = new Set(facetNodes.map(n => n.id));
+      const groupKeywordSpotlightRows = keywordSpotlighted &&
+        networkRows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD;
       const rowFacetTargets = new Map();
       const groupsByConnection = new Map();
       networkRows.forEach(row => {
-        let targets;
-        if (keywordSpotlighted) {
-          const hierarchyFacets = row.facets.filter(fid => FACETS_BY_ID.get(fid)?.kind === 'hierarchy');
-          const immediateHierarchyFacet = hierarchyFacets[hierarchyFacets.length - 1];
-          const rowKeywordFacets = row.facets.filter(
-            fid => FACETS_BY_ID.get(fid)?.kind === 'keyword'
-          );
-          targets = [immediateHierarchyFacet, ...rowKeywordFacets]
-            .filter((fid, index, all) => fid && visibleFacetSet.has(fid) && all.indexOf(fid) === index);
-        } else {
-          const rowFacetIds = new Set(row.facets);
-          targets = row.facets.filter(fid => {
-            if (!isFacetNodeVisible(fid) || !visibleFacetSet.has(fid)) return false;
-            const hasVisibleMoreSpecificRowFacet = (FACET_CHILDREN_BY_PARENT.get(fid) || [])
-              .some(childId => rowFacetIds.has(childId) && activeFacetIds.has(childId) && isFacetNodeVisible(childId));
-            return !hasVisibleMoreSpecificRowFacet;
-          });
-        }
-        rowFacetTargets.set(row.id, targets);
+        const groupingTargets = getRowFacetTargets(
+          row,
+          visibleFacetSet,
+          activeFacetIds,
+          keywordSpotlighted,
+          groupKeywordSpotlightRows
+        );
+        const edgeTargets = groupKeywordSpotlightRows
+          ? getRowFacetTargets(row, visibleFacetSet, activeFacetIds, keywordSpotlighted)
+          : groupingTargets;
+        rowFacetTargets.set(row.id, edgeTargets);
 
-        if (targets.length) {
-          const connectionKey = JSON.stringify([...targets].sort());
+        if (groupingTargets.length) {
+          const connectionKey = JSON.stringify([...groupingTargets].sort());
           if (!groupsByConnection.has(connectionKey)) {
-            groupsByConnection.set(connectionKey, { facetIds: [...targets].sort(), rows: [] });
+            groupsByConnection.set(connectionKey, { facetIds: [...groupingTargets].sort(), rows: [] });
           }
           groupsByConnection.get(connectionKey).rows.push(row);
         }
@@ -2858,7 +2913,17 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       const fileNodes = [];
       let groupIndex = 0;
       groupsByConnection.forEach(group => {
-        if (group.rows.length < 2 || group.facetIds.some(fid => selectedFacetIds.has(fid))) return;
+        if (
+          group.rows.length < 2 ||
+          (keywordSpotlighted
+            ? !groupKeywordSpotlightRows
+            : group.facetIds.some(fid => selectedFacetIds.has(fid)))
+        ) return;
+        const edgeFacetIds = new Set(group.facetIds);
+        group.rows.forEach(row => {
+            (rowFacetTargets.get(row.id) || []).forEach(fid => edgeFacetIds.add(fid));
+        });
+        group.edgeFacetIds = [...edgeFacetIds].sort();
         let groupId;
         do {
           groupId = `__rhizomatica_file_group_${groupIndex++}`;
@@ -2879,10 +2944,10 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
             highlight: { background: getTheme().rowHoverBackground, border: getTheme().rowBorder },
             hover: { background: getTheme().rowHoverBackground, border: getTheme().rowBorder }
           },
-          title: `<b>${group.rows.length} files within</b><br>Connected facets: ${group.facetIds.map(facetLabel).map(escapeHtml).join(', ')}`
+          title: `<b>${group.rows.length} files within</b><br>Connected facets: ${group.edgeFacetIds.map(facetLabel).map(escapeHtml).join(', ')}`
         });
 
-        group.facetIds.forEach(fid => {
+        group.edgeFacetIds.forEach(fid => {
           edges.push({
             from: groupId,
             to: fid,
@@ -3014,7 +3079,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
         detailPanel.classList.remove('empty');
         detailPanel.innerHTML = `
           <div class="detail-row"><span class="detail-label">Files within:</span> <span class="detail-value">${groupedNode.rows.length}</span></div>
-          <div class="detail-row"><span class="detail-label">Connected facets:</span> <span class="detail-value">${groupedNode.facetIds.map(facetLabel).map(escapeHtml).join(', ')}</span></div>
+          <div class="detail-row"><span class="detail-label">Connected facets:</span> <span class="detail-value">${(groupedNode.edgeFacetIds || groupedNode.facetIds).map(facetLabel).map(escapeHtml).join(', ')}</span></div>
         `;
         return;
       }
@@ -3266,19 +3331,105 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
         `;
       };
 
-      if (hasKeywordSpotlight() && rows.length) {
+      const bindRowInteractions = container => {
+        container.querySelectorAll('[data-row-id]').forEach(btn => {
+          const rowId = btn.dataset.rowId;
+          btn.addEventListener('mouseenter', () => {
+            hoveredGroupNodeId = null;
+            hoveredRowId = rowId;
+            spotlightNetworkRow(rowId);
+            renderDetailPanel();
+          });
+          btn.addEventListener('click', () => {
+            if (selectedRowId === rowId) {
+              selectedRowId = null;
+              hoveredRowId = null;
+              releaseSpotlightAnimationPin();
+              network.releaseNode();
+              network.selectNodes([]);
+              rowList.querySelectorAll('[data-row-id]').forEach(rowButton => {
+                rowButton.classList.remove('selected');
+              });
+              renderDetailPanel();
+            } else {
+              selectSpotlightRow(rowId, true);
+            }
+          });
+        });
+      };
+
+      const renderLazySpotlightGroups = (groups, standaloneRows = []) => {
+        rowList.innerHTML = `
+          ${standaloneRows.map(renderRow).join('')}
+          ${groups.map((group, index) => `
+            <details class="related-match-group" data-spotlight-group="${index}">
+              <summary>
+                <span>${escapeHtml(group.label)}</span>
+                <span class="related-match-count">${group.rows.length}</span>
+              </summary>
+              <div class="related-match-items"></div>
+            </details>
+          `).join('')}
+        `;
+        rowList.querySelectorAll('[data-spotlight-group]').forEach(groupElement => {
+          groupElement.addEventListener('toggle', () => {
+            if (!groupElement.open || groupElement.dataset.rendered) return;
+            const group = groups[Number(groupElement.dataset.spotlightGroup)];
+            groupElement.querySelector('.related-match-items').innerHTML = group.rows.map(renderRow).join('');
+            groupElement.dataset.rendered = 'true';
+            bindRowInteractions(groupElement);
+          });
+        });
+      };
+
+      const keywordSpotlighted = hasKeywordSpotlight();
+      if (selectedFacetIds.size && rows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD && !keywordSpotlighted) {
+        const activeFacetIds = new Set(getActiveFacets().map(facet => facet.id));
+        const visibleFacetSet = new Set();
+        rows.forEach(row => row.facets.forEach(facetId => {
+          if (activeFacetIds.has(facetId) && isFacetNodeVisible(facetId)) {
+            visibleFacetSet.add(facetId);
+          }
+        }));
+
+        const groupsByConnection = new Map();
+        rows.forEach(row => {
+          const facetIds = getRowFacetTargets(row, visibleFacetSet, activeFacetIds, false);
+          const connectionKey = JSON.stringify([...facetIds].sort());
+          if (!groupsByConnection.has(connectionKey)) {
+            groupsByConnection.set(connectionKey, { facetIds: [...facetIds].sort(), rows: [] });
+          }
+          groupsByConnection.get(connectionKey).rows.push(row);
+        });
+
+        const groupedRows = [];
+        const standaloneRows = [];
+        groupsByConnection.forEach(group => {
+          if (group.rows.length > 1) {
+            groupedRows.push(group);
+          } else {
+            standaloneRows.push(...group.rows);
+          }
+        });
+        groupedRows.sort((a, b) => {
+          const aLabel = a.facetIds.map(facetLabel).join(', ');
+          const bLabel = b.facetIds.map(facetLabel).join(', ');
+          return aLabel.localeCompare(bLabel);
+        });
+        renderLazySpotlightGroups(
+          groupedRows.map(group => ({
+            label: `${group.rows.length} files within ${group.facetIds.map(facetLabel).join(', ')}`,
+            rows: group.rows
+          })),
+          standaloneRows
+        );
+      } else if (keywordSpotlighted && rows.length) {
         const selectedKeywordFacets = Array.from(selectedFacetIds)
           .map(facetId => FACETS_BY_ID.get(facetId))
           .filter(facet => facet?.kind === 'keyword');
         const fileLevelRowIds = new Set(
           selectedKeywordFacets.flatMap(facet => facet.direct_file_row_ids || [])
         );
-        selectedKeywordFacets.forEach(facet => {
-          if ((facet.matched_hierarchy_ids || []).length) return;
-          rows.forEach(row => {
-            if (row.facets.includes(facet.id)) fileLevelRowIds.add(row.id);
-          });
-        });
 
         const hierarchyMatchesByRowId = new Map();
         selectedKeywordFacets.forEach(facet => {
@@ -3318,20 +3469,29 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
           rows: groupRows,
           path: getHierarchyPath(hierarchyId).map(facetLabel).join(' > ')
         })).sort((a, b) => a.path.localeCompare(b.path));
-        rowList.innerHTML = `
-          <details class="related-match-group" open>
-            <summary><span>File-level matches</span><span class="related-match-count">${fileLevelRows.length}</span></summary>
-            <div class="related-match-items">${fileLevelRows.length
-              ? fileLevelRows.map(renderRow).join('')
-              : '<div class="detail-panel empty">No file-level matches.</div>'}</div>
-          </details>
-          ${hierarchyGroups.map(group => `
-            <details class="related-match-group">
-              <summary><span>${escapeHtml(group.path)}</span><span class="related-match-count">${group.rows.length}</span></summary>
-              <div class="related-match-items">${group.rows.map(renderRow).join('')}</div>
+        if (rows.length > FACET_SPOTLIGHT_GROUPING_THRESHOLD) {
+          renderLazySpotlightGroups([
+            ...(fileLevelRows.length
+              ? [{ label: 'File-level matches', rows: fileLevelRows }]
+              : []),
+            ...hierarchyGroups.map(group => ({ label: group.path, rows: group.rows }))
+          ]);
+        } else {
+          rowList.innerHTML = `
+            <details class="related-match-group" open>
+              <summary><span>File-level matches</span><span class="related-match-count">${fileLevelRows.length}</span></summary>
+              <div class="related-match-items">${fileLevelRows.length
+                ? fileLevelRows.map(renderRow).join('')
+                : '<div class="detail-panel empty">No file-level matches.</div>'}</div>
             </details>
-          `).join('')}
-        `;
+            ${hierarchyGroups.map(group => `
+              <details class="related-match-group">
+                <summary><span>${escapeHtml(group.path)}</span><span class="related-match-count">${group.rows.length}</span></summary>
+                <div class="related-match-items">${group.rows.map(renderRow).join('')}</div>
+              </details>
+            `).join('')}
+          `;
+        }
       } else if (hasHierarchySpotlight() && rows.length) {
         const selectedHierarchyFacets = Array.from(selectedFacetIds)
           .map(facetId => FACETS_BY_ID.get(facetId))
@@ -3362,30 +3522,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
         rowList.innerHTML = rows.map(renderRow).join('');
       }
 
-      rowList.querySelectorAll('[data-row-id]').forEach(btn => {
-        const rowId = btn.dataset.rowId;
-        btn.addEventListener('mouseenter', () => {
-          hoveredGroupNodeId = null;
-          hoveredRowId = rowId;
-          spotlightNetworkRow(rowId);
-          renderDetailPanel();
-        });
-        btn.addEventListener('click', () => {
-          if (selectedRowId === rowId) {
-            selectedRowId = null;
-            hoveredRowId = null;
-            releaseSpotlightAnimationPin();
-            network.releaseNode();
-            network.selectNodes([]);
-            rowList.querySelectorAll('[data-row-id]').forEach(rowButton => {
-              rowButton.classList.remove('selected');
-            });
-            renderDetailPanel();
-          } else {
-            selectSpotlightRow(rowId, true);
-          }
-        });
-      });
+      bindRowInteractions(rowList);
     }
 
     function seedNetworkNodePositions(nodes, edges) {
@@ -3675,9 +3812,23 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 '''
 
 
-def build_html(collection_title, rows, facets, default_min_keyword_hits=None):
+def build_html(
+    collection_title,
+    rows,
+    facets,
+    default_min_keyword_hits=None,
+    facet_spotlight_grouping_threshold=None,
+):
     if default_min_keyword_hits is None:
         default_min_keyword_hits = default_keyword_min_hits(facets)
+    if facet_spotlight_grouping_threshold is None:
+        facet_spotlight_grouping_threshold = DEFAULT_CONFIG["facet_spotlight_grouping_threshold"]
+    if (
+        isinstance(facet_spotlight_grouping_threshold, bool)
+        or not isinstance(facet_spotlight_grouping_threshold, int)
+        or facet_spotlight_grouping_threshold < 1
+    ):
+        raise ValueError("Facet spotlight grouping threshold must be a positive whole number.")
     dates = sorted({d for row in rows for d in [row['begin'], row['end']] if d})
 
     def script_json(value):
@@ -3692,6 +3843,10 @@ def build_html(collection_title, rows, facets, default_min_keyword_hits=None):
     html = html.replace("__ROWS__", script_json(rows))
     html = html.replace("__FACETS__", script_json(facets))
     html = html.replace("__DEFAULT_KEYWORD_MIN_HITS__", str(default_min_keyword_hits))
+    html = html.replace(
+        "__FACET_SPOTLIGHT_GROUPING_THRESHOLD__",
+        str(facet_spotlight_grouping_threshold),
+    )
     html = html.replace("__DATES__", script_json(dates))
     return html
 
@@ -3760,7 +3915,13 @@ def main(argv=None):
                 default_min_keyword_hits = args.keyword_min_count
             elif args.keyword_min_ratio is not None:
                 default_min_keyword_hits = max(1, math.ceil(len(rows) * args.keyword_min_ratio))
-            html = build_html(title, rows, facets, default_min_keyword_hits)
+            html = build_html(
+                title,
+                rows,
+                facets,
+                default_min_keyword_hits,
+                config["facet_spotlight_grouping_threshold"],
+            )
             output_path.write_text(html, encoding="utf-8")
         except (ET.ParseError, OSError, ValueError) as exc:
             failures.append(input_path.name)

@@ -59,11 +59,13 @@ The default settings are:
 ```json
 {
   "facet_redundancy_ratio": 0.7,
+  "facet_spotlight_grouping_threshold": 100,
   "finding_aid_url_base": "https://findingaids.lib.umich.edu"
 }
 ```
 
 - `facet_redundancy_ratio` controls how redundant keyword facets are merged.
+- `facet_spotlight_grouping_threshold` groups matching files in facet spotlights when the result count exceeds this number.
 - `finding_aid_url_base` is used to create each file's **View in Finding Aid** link.
 
 In the generated visualization, the **Settings** menu also offers a keyword-hit threshold and dark mode. The former `keyword_min_file_ratio` setting is deprecated and ignored.

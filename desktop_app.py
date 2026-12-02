@@ -15,7 +15,7 @@ from tkinter import filedialog, messagebox, ttk
 import webbrowser
 import xml.etree.ElementTree as ET
 
-import Rhizomatica_v7 as rhizomatica
+import Rhizomatica as rhizomatica
 
 
 def application_root() -> Path:
@@ -59,6 +59,18 @@ def validate_config(config: dict) -> dict:
     if not math.isfinite(redundancy_ratio) or not 0 <= redundancy_ratio <= 1:
         raise ValueError("Facet redundancy ratio must be a number from 0 to 1.")
 
+    threshold = config.get(
+        "facet_spotlight_grouping_threshold",
+        rhizomatica.DEFAULT_CONFIG["facet_spotlight_grouping_threshold"],
+    )
+    if isinstance(threshold, bool) or not isinstance(threshold, (int, str)):
+        raise ValueError("Facet spotlight grouping threshold must be a positive whole number.")
+    if isinstance(threshold, str) and not threshold.strip().isdigit():
+        raise ValueError("Facet spotlight grouping threshold must be a positive whole number.")
+    threshold = int(threshold)
+    if threshold < 1:
+        raise ValueError("Facet spotlight grouping threshold must be a positive whole number.")
+
     finding_aid_url_base = config.get("finding_aid_url_base", "")
     if not isinstance(finding_aid_url_base, str):
         raise ValueError("Finding aid URL base must be text.")
@@ -72,6 +84,7 @@ def validate_config(config: dict) -> dict:
 
     validated = dict(config)
     validated["facet_redundancy_ratio"] = redundancy_ratio
+    validated["facet_spotlight_grouping_threshold"] = threshold
     validated["finding_aid_url_base"] = finding_aid_url_base
     return validated
 
@@ -135,7 +148,12 @@ def generate_rhizome(input_path: Path, output_path: Path, config: dict) -> tuple
             row["object_id"],
         )
 
-    html = rhizomatica.build_html(title, rows, facets)
+    html = rhizomatica.build_html(
+        title,
+        rows,
+        facets,
+        facet_spotlight_grouping_threshold=validated_config["facet_spotlight_grouping_threshold"],
+    )
     output_path.write_text(html, encoding="utf-8")
     return len(rows), len(facets)
 
@@ -233,24 +251,40 @@ class RhizomaticaApp:
             wraplength=600,
         ).grid(row=3, column=0, sticky="w", pady=(0, 16))
 
-        ttk.Label(tab, text="Finding aid URL base").grid(
+        ttk.Label(tab, text="Facet spotlight grouping threshold").grid(
             row=4, column=0, sticky="w"
+        )
+        self.spotlight_grouping_threshold_value = tk.StringVar()
+        ttk.Entry(tab, textvariable=self.spotlight_grouping_threshold_value, width=18).grid(
+            row=5, column=0, sticky="w", pady=(4, 4)
+        )
+        ttk.Label(
+            tab,
+            text="Group files in facet spotlights when the matching file count exceeds this number.",
+            wraplength=600,
+        ).grid(row=6, column=0, sticky="w", pady=(0, 16))
+
+        ttk.Label(tab, text="Finding aid URL base").grid(
+            row=7, column=0, sticky="w"
         )
         self.finding_aid_url_value = tk.StringVar()
         ttk.Entry(tab, textvariable=self.finding_aid_url_value, width=60).grid(
-            row=5, column=0, sticky="ew", pady=(4, 4)
+            row=8, column=0, sticky="ew", pady=(4, 4)
         )
         ttk.Label(
             tab,
             text="Used to create finding-aid links. Leave blank to omit these links.",
             wraplength=600,
-        ).grid(row=6, column=0, sticky="w", pady=(0, 16))
+        ).grid(row=9, column=0, sticky="w", pady=(0, 16))
         ttk.Button(tab, text="Save settings", command=self._save_settings).grid(
-            row=7, column=0, sticky="w"
+            row=10, column=0, sticky="w"
         )
 
     def _show_config(self) -> None:
         self.ratio_value.set(str(self.config["facet_redundancy_ratio"]))
+        self.spotlight_grouping_threshold_value.set(
+            str(self.config["facet_spotlight_grouping_threshold"])
+        )
         self.finding_aid_url_value.set(self.config["finding_aid_url_base"])
 
     def _choose_input(self) -> None:
@@ -271,6 +305,9 @@ class RhizomaticaApp:
         try:
             next_config = dict(self.config)
             next_config["facet_redundancy_ratio"] = self.ratio_value.get()
+            next_config["facet_spotlight_grouping_threshold"] = (
+                self.spotlight_grouping_threshold_value.get()
+            )
             next_config["finding_aid_url_base"] = self.finding_aid_url_value.get()
             next_config = validate_config(next_config)
             save_desktop_config(next_config)

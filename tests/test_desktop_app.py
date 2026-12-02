@@ -29,6 +29,7 @@ class DesktopAppTests(unittest.TestCase):
     def test_generate_rhizome_writes_html_with_finding_aid_links(self):
         config = {
             "facet_redundancy_ratio": 0.7,
+            "facet_spotlight_grouping_threshold": 37,
             "finding_aid_url_base": "https://example.org/finding-aids/",
         }
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -42,6 +43,7 @@ class DesktopAppTests(unittest.TestCase):
             html = output_path.read_text(encoding="utf-8")
         self.assertEqual(counts[0], 1)
         self.assertIn("Test Collection", html)
+        self.assertIn("const FACET_SPOTLIGHT_GROUPING_THRESHOLD = 37;", html)
         self.assertIn(
             "https://example.org/finding-aids/catalog/test-collection_123",
             html,
@@ -73,18 +75,30 @@ class DesktopAppTests(unittest.TestCase):
                 }
             )
 
+    def test_config_rejects_non_positive_spotlight_grouping_threshold(self):
+        with self.assertRaisesRegex(ValueError, "positive whole number"):
+            validate_config(
+                {
+                    "facet_redundancy_ratio": 0.7,
+                    "finding_aid_url_base": "",
+                    "facet_spotlight_grouping_threshold": 0,
+                }
+            )
+
     def test_settings_are_saved_and_loaded_from_config_file(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             config_path = Path(temporary_directory) / "config.json"
             with patch("desktop_app.configuration_path", return_value=config_path):
                 settings = load_desktop_config()
                 settings["facet_redundancy_ratio"] = 0.4
+                settings["facet_spotlight_grouping_threshold"] = 75
                 settings["finding_aid_url_base"] = "https://example.org"
                 save_desktop_config(settings)
 
                 loaded = load_desktop_config()
 
         self.assertEqual(loaded["facet_redundancy_ratio"], 0.4)
+        self.assertEqual(loaded["facet_spotlight_grouping_threshold"], 75)
         self.assertEqual(loaded["finding_aid_url_base"], "https://example.org")
 
 
