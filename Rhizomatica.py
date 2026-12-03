@@ -96,6 +96,70 @@ SEGMENT_SPLIT_RE = re.compile(
 # and so they match up with "US"/"United States" elsewhere in the title.
 ABBREVIATION_RE = re.compile(r"\b(?:[A-Za-z]\.){2,}(?![A-Za-z])")
 PARENTHETICAL_ACRONYM_RE = re.compile(r"\(([A-Z][A-Z.]{1,})\)")
+STATE_NAMES_BY_CODE = {
+    "AL": "Alabama",
+    "AK": "Alaska",
+    "AZ": "Arizona",
+    "AR": "Arkansas",
+    "CA": "California",
+    "CO": "Colorado",
+    "CT": "Connecticut",
+    "DE": "Delaware",
+    "FL": "Florida",
+    "GA": "Georgia",
+    "HI": "Hawaii",
+    "ID": "Idaho",
+    "IL": "Illinois",
+    "IN": "Indiana",
+    "IA": "Iowa",
+    "KS": "Kansas",
+    "KY": "Kentucky",
+    "LA": "Louisiana",
+    "ME": "Maine",
+    "MD": "Maryland",
+    "MA": "Massachusetts",
+    "MI": "Michigan",
+    "MN": "Minnesota",
+    "MS": "Mississippi",
+    "MO": "Missouri",
+    "MT": "Montana",
+    "NE": "Nebraska",
+    "NV": "Nevada",
+    "NH": "New Hampshire",
+    "NJ": "New Jersey",
+    "NM": "New Mexico",
+    "NY": "New York",
+    "NC": "North Carolina",
+    "ND": "North Dakota",
+    "OH": "Ohio",
+    "OK": "Oklahoma",
+    "OR": "Oregon",
+    "PA": "Pennsylvania",
+    "RI": "Rhode Island",
+    "SC": "South Carolina",
+    "SD": "South Dakota",
+    "TN": "Tennessee",
+    "TX": "Texas",
+    "UT": "Utah",
+    "VT": "Vermont",
+    "VA": "Virginia",
+    "WA": "Washington",
+    "WV": "West Virginia",
+    "WI": "Wisconsin",
+    "WY": "Wyoming",
+}
+STATE_CODE_BY_NAME = {
+    name.casefold(): code for code, name in STATE_NAMES_BY_CODE.items()
+}
+STATE_NAME_RE = re.compile(
+    r"(?<![A-Za-z])(?:"
+    + "|".join(
+        re.escape(name)
+        for name in sorted(STATE_CODE_BY_NAME, key=len, reverse=True)
+    )
+    + r")(?![A-Za-z])",
+    re.IGNORECASE,
+)
 AO_URI_RE = re.compile(r"/archival_objects/(\d+)")
 EXTENT_NUMBER_RE = re.compile(r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
 MAX_NGRAM = 6
@@ -340,6 +404,22 @@ def tokenize_title_segments(title):
 def tokenize_row_segments(row):
     for field in ("title", "general_note", "scope_content"):
         yield from tokenize_title_segments(row.get(field) or "")
+
+
+def state_codes_mentioned_in_text(text):
+    return {
+        STATE_CODE_BY_NAME[match.group().casefold()]
+        for match in STATE_NAME_RE.finditer(text)
+    }
+
+
+def state_codes_in_source(source, eligible_codes):
+    return {
+        word
+        for words in tokenize_row_segments(source)
+        for word in words
+        if word in eligible_codes
+    }
 
 
 def parenthetical_acronym_expansions(text):
@@ -731,6 +811,19 @@ def extract_keyword_facets(
         for hierarchy in hierarchy_titles
         if hierarchy["row_ids"]
     ]
+    state_codes_in_finding_aid = set()
+    for source, _, _ in text_sources:
+        source_text = " ".join(
+            source.get(field) or ""
+            for field in ("title", "general_note", "scope_content")
+        )
+        state_codes_in_finding_aid.update(
+            state_codes_mentioned_in_text(source_text)
+        )
+    source_state_codes_by_index = [
+        state_codes_in_source(source, state_codes_in_finding_aid)
+        for source, _, _ in text_sources
+    ]
 
     def add_candidate(chunk, source_row_ids, surface_label):
         candidate_rows[chunk].update(source_row_ids)
@@ -739,11 +832,25 @@ def extract_keyword_facets(
         candidate_label_spellings.setdefault((chunk, surface_key), surface_label)
 
     person_source_matches = []
-    for source, source_row_ids, _ in text_sources:
+    for source_index, (source, source_row_ids, _) in enumerate(text_sources):
+        source_state_codes = source_state_codes_by_index[source_index]
         person_matches = match_person_names(source, person_aliases_by_first)
         person_source_matches.append({person_key for person_key, _ in person_matches})
         for person_key, surface_label in person_matches:
             add_candidate(person_key, source_row_ids, surface_label)
+
+        for code in source_state_codes:
+            state_chunk = tuple(
+                normalize_keyword_word(word).lower()
+                for word in KEYWORD_WORD_RE.findall(
+                    STATE_NAMES_BY_CODE[code]
+                )
+            )
+            add_candidate(
+                state_chunk,
+                source_row_ids,
+                STATE_NAMES_BY_CODE[code],
+            )
 
         for field in ("title", "general_note", "scope_content"):
             for acronym, expansion in parenthetical_acronym_expansions(
@@ -762,16 +869,30 @@ def extract_keyword_facets(
                 for normalized, surface in normalized_words
                 if normalized
             ]
+            state_code_positions = {
+                index
+                for index, (_, surface) in enumerate(normalized_words)
+                if surface in source_state_codes
+            }
             normalized = [normalized for normalized, _ in normalized_words]
             surface_words = [surface for _, surface in normalized_words]
             lowered = [word.lower() for word in normalized]
             n = len(normalized)
             for i, word in enumerate(normalized):
-                if word.isupper() and len(word) >= 2:
+                if (
+                    word.isupper()
+                    and len(word) >= 2
+                    and i not in state_code_positions
+                ):
                     acronym_seen.add(lowered[i])
                     acronym_occurrence_rows[lowered[i]].update(source_row_ids)
             for length in range(1, MAX_NGRAM + 1):
                 for i in range(0, n - length + 1):
+                    if any(
+                        index in state_code_positions
+                        for index in range(i, i + length)
+                    ):
+                        continue
                     chunk = tuple(lowered[i:i + length])
                     if chunk[0] in STOPWORDS or chunk[-1] in STOPWORDS:
                         continue
@@ -823,6 +944,7 @@ def extract_keyword_facets(
     hierarchy_match_rows = defaultdict(lambda: defaultdict(set))
     file_match_rows = defaultdict(set)
     for source_index, (source, source_row_ids, hierarchy_id) in enumerate(text_sources):
+        source_state_codes = source_state_codes_by_index[source_index]
         matched_chunks = set(person_source_matches[source_index])
         for words in tokenize_row_segments(source):
             lowered = [normalize_keyword_word(word).lower() for word in words]
@@ -853,6 +975,13 @@ def extract_keyword_facets(
                         step = length
                         break
                 i += step
+        for code in source_state_codes:
+            state_chunk = tuple(
+                normalize_keyword_word(word).lower()
+                for word in KEYWORD_WORD_RE.findall(STATE_NAMES_BY_CODE[code])
+            )
+            if state_chunk in qualifying:
+                matched_chunks.add(state_chunk)
         for chunk in matched_chunks:
             facet_rows[chunk].update(source_row_ids)
             if hierarchy_id is not None:
@@ -1064,21 +1193,38 @@ def merge_same_label_facets(rows, facets_by_id):
 def merge_acronym_facets(rows, facets_by_id):
     """Merge an acronym facet (e.g. "NSF") into the matching full-name
     phrase facet (e.g. "National Science Foundation") when the acronym's
-    letters equal the initials of that phrase's significant words -- even
-    though the two facets may have been built from entirely different
-    files, since some titles use the initialism and others spell it out.
-    The full name wins as canonical; files from the acronym are folded
-    into it."""
+    letters equal the initials of that phrase's significant words and both
+    facets occur in at least one same file. The full name wins as canonical;
+    files from the acronym are folded into it."""
+    row_ids_by_facet = defaultdict(set)
+    for row in rows:
+        for facet_id in row["facets"]:
+            row_ids_by_facet[facet_id].add(row["id"])
+
     acronym_ids = [
         fid for fid, label in facets_by_id.items()
-        if fid.startswith("kw_") and label.isalpha() and label.isupper() and len(label) >= 2
+        if (
+            fid.startswith("kw_")
+            and label.isalpha()
+            and label.isupper()
+            and len(label) >= 2
+            and label not in STATE_NAMES_BY_CODE
+        )
     ]
     phrase_ids = [fid for fid, label in facets_by_id.items() if fid.startswith("kw_") and " " in label]
 
     id_remap = {}
     for acronym_id in acronym_ids:
         acronym = facets_by_id[acronym_id].lower()
-        matches = [pid for pid in phrase_ids if facet_initials(facets_by_id[pid]) == acronym]
+        acronym_row_ids = row_ids_by_facet[acronym_id]
+        matches = [
+            pid
+            for pid in phrase_ids
+            if (
+                facet_initials(facets_by_id[pid]) == acronym
+                and acronym_row_ids.intersection(row_ids_by_facet[pid])
+            )
+        ]
         if not matches:
             continue
         canonical = min(matches, key=lambda pid: (-len(facets_by_id[pid].split()), pid))
@@ -3193,9 +3339,15 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
           .filter((fid, index, all) => row.facets.includes(fid) && all.indexOf(fid) === index)
           .sort((a, b) => getHierarchyPath(b).length - getHierarchyPath(a).length);
         const hierarchyFacet = matchingHierarchyFacets[0] || immediateHierarchyFacet;
-        const rowKeywordFacets = selectedKeywordFacets
-          .map(facet => facet.id)
-          .filter(fid => row.facets.includes(fid));
+        const rowKeywordFacetIds = new Set(
+          getRowKeywordFacetIds(row, activeFacetIds, visibleFacetSet)
+        );
+        selectedKeywordFacets.forEach(facet => {
+          if (row.facets.includes(facet.id) && visibleFacetSet.has(facet.id)) {
+            rowKeywordFacetIds.add(facet.id);
+          }
+        });
+        const rowKeywordFacets = Array.from(rowKeywordFacetIds).sort();
         return [hierarchyFacet, ...rowKeywordFacets]
           .filter((fid, index, all) => fid && visibleFacetSet.has(fid) && all.indexOf(fid) === index);
       }
