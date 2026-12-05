@@ -9,7 +9,7 @@ Its native GUI lets you choose a finding aid, edit configuration, and generate a
 - Interactive network of archival items and facets
 - Hierarchy and keyword facet filtering
 - Timeline filtering and file details
-- Right-click ID-backed graph nodes to open their corresponding finding-aid entries
+- Right-click ID-backed graph nodes to open their corresponding finding-aid entries; right-click keyword facets to hide or reveal their related files
 - Keyword extraction from titles, notes, and scope/content text
 - Direct editing of configuration in the desktop app
 

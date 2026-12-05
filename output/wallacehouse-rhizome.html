@@ -106,6 +106,29 @@
       outline: none;
       background: #e8f0fe;
     }
+    .network-context-menu-action {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .network-context-menu-action:hover,
+    .network-context-menu-action:focus {
+      outline: none;
+      background: #e8f0fe;
+    }
+    .network-context-menu-separator {
+      height: 1px;
+      margin: 4px 6px;
+      background: #d1d5db;
+    }
     .settings-label {
       display: flex;
       align-items: center;
@@ -152,6 +175,15 @@
     body[data-theme="dark"] .network-context-menu-item:hover,
     body[data-theme="dark"] .network-context-menu-item:focus {
       background: #334155;
+    }
+
+    body[data-theme="dark"] .network-context-menu-action:hover,
+    body[data-theme="dark"] .network-context-menu-action:focus {
+      background: #334155;
+    }
+
+    body[data-theme="dark"] .network-context-menu-separator {
+      background: #475569;
     }
 
     body[data-theme="dark"] #keywordMinHitsHelp {
@@ -314,6 +346,26 @@
       font-weight: 700;
       margin: 8px 0;
       color: #333;
+    }
+    #hiddenFileCount {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: -2px 0 8px;
+      padding: 6px 8px;
+      border: 1px solid #ffb300;
+      border-radius: 6px;
+      background: #fff2b3;
+      color: #7c2d12;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    #hiddenFileCountText {
+      flex: 1 1 auto;
+    }
+    #hiddenFileCount[hidden] {
+      display: none;
     }
     .panel-heading {
       display: flex;
@@ -678,6 +730,14 @@
       border-color: #4b2677;
       color: #fff;
     }
+    .facet-pill.keyword-facet.hidden-related-files {
+      background: #fff2b3;
+      border-color: #ffb300;
+      color: #7c2d12;
+    }
+    .facet-pill.keyword-facet.hidden-related-files .count {
+      color: inherit;
+    }
     .keyword-facet-row {
       display: flex;
       align-items: center;
@@ -917,6 +977,37 @@
     body[data-theme="dark"] .row-match {
       color: #cbd5e1;
     }
+    body[data-theme="dark"] #hiddenFileCount {
+      border-color: #eab308;
+      background: #4b3b0a;
+      color: #fef3c7;
+    }
+    #revealHiddenFiles {
+      flex: 0 0 auto;
+      padding: 3px 7px;
+      border: 1px solid #c27803;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.65);
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    #revealHiddenFiles:hover,
+    #revealHiddenFiles:focus-visible {
+      outline: none;
+      background: #fff8e8;
+      border-color: #9a5b00;
+    }
+    body[data-theme="dark"] #revealHiddenFiles {
+      border-color: #ca8a04;
+      background: rgba(15,23,42,0.55);
+      color: #fef3c7;
+    }
+    body[data-theme="dark"] #revealHiddenFiles:hover,
+    body[data-theme="dark"] #revealHiddenFiles:focus-visible {
+      background: #66520b;
+      border-color: #facc15;
+    }
     body[data-theme="dark"] #facetSidebar,
     body[data-theme="dark"] #dateSidebar,
     body[data-theme="dark"] #rowSidebar,
@@ -956,6 +1047,14 @@
       background: #684395;
       border-color: #d5b8f4;
       color: #fff;
+    }
+    body[data-theme="dark"] .facet-pill.keyword-facet.hidden-related-files {
+      border-color: #eab308;
+      background: #4b3b0a;
+      color: #fef3c7;
+    }
+    body[data-theme="dark"] .facet-pill.keyword-facet.hidden-related-files .count {
+      color: inherit;
     }
     body[data-theme="dark"] .facet-pill .count {
       color: #94a3b8;
@@ -1184,7 +1283,7 @@
           <label for="allKeywordFacetSort">Sort by</label>
           <select id="allKeywordFacetSort">
             <option value="alphabetical">Alphabetical</option>
-            <option value="hits">Number of hits</option>
+            <option value="hits" selected>Number of hits</option>
           </select>
         </div>
         <div id="allKeywordFacetList" class="facet-section-list"></div>
@@ -1206,12 +1305,16 @@
         <span class="network-loading-spinner" aria-hidden="true"></span>
         <span>Updating network...</span>
       </div>
-      <div id="networkContextMenu" role="menu" aria-label="Finding aid actions" hidden></div>
+      <div id="networkContextMenu" role="menu" aria-label="Graph actions" hidden></div>
     </div>
 
     <aside id="rightSidebar">
       <section id="rowSidebar">
         <div id="rowHeader">Related files</div>
+        <div id="hiddenFileCount" hidden>
+          <span id="hiddenFileCountText" role="status" aria-live="polite"></span>
+          <button type="button" id="revealHiddenFiles">Reveal hidden files</button>
+        </div>
         <div id="rowCount"></div>
         <div id="rowList"></div>
         <div id="emptyState" style="display:none;">No rows match the current selection.</div>
@@ -1228,8 +1331,8 @@
   </div>
 
   <script>
-    const ROWS = [{"id": "ao_1101965", "object_id": "aspace_2eb099415f4d40837abc28ca72bee6e5", "title": "Physical materials", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 6.0, "extents": ["6 folders"], "facets": ["series_ao_1101885"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_2eb099415f4d40837abc28ca72bee6e5"}, {"id": "ao_1101956", "object_id": "aspace_99e1412aec82762398b22217a90d16c6", "title": "Wallace House dedication recording", "display_date": "April 14, 1993", "date_expr": "April 14, 1993", "begin": "1993-04-14", "end": "1993-04-14", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101885"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_99e1412aec82762398b22217a90d16c6"}, {"id": "ao_1101852", "object_id": "aspace_3e7cca45a390583c52a5ab4b7b4cd889", "title": "", "display_date": "1972-1976", "date_expr": "1972-1976", "begin": "1972-01-01", "end": "1976-12-31", "container_instance": "Box 2", "box": "[Box 2]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_3e7cca45a390583c52a5ab4b7b4cd889"}, {"id": "ao_1101853", "object_id": "aspace_7ff891ffc4388f67f72beda688661b7c", "title": "", "display_date": "1976-1980", "date_expr": "1976-1980", "begin": "1976-01-01", "end": "1980-12-31", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_7ff891ffc4388f67f72beda688661b7c"}, {"id": "ao_1101854", "object_id": "aspace_cd7d947fde8278c1da251ea172119c02", "title": "", "display_date": "1981-1989", "date_expr": "1981-1989", "begin": "1981-01-01", "end": "1989-12-31", "container_instance": "Box 4", "box": "[Box 4]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_cd7d947fde8278c1da251ea172119c02"}, {"id": "ao_1101855", "object_id": "aspace_d583bbeff0a5dd8d431ec64e48fa8282", "title": "", "display_date": "1989-1993", "date_expr": "1989-1993", "begin": "1989-01-01", "end": "1993-12-31", "container_instance": "Box 5", "box": "[Box 5]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_d583bbeff0a5dd8d431ec64e48fa8282"}, {"id": "ao_1101856", "object_id": "aspace_f072f43cbdb3fe2916ff7baca4eef35d", "title": "", "display_date": "1999-2014", "date_expr": "1999-2014", "begin": "1999-01-01", "end": "2014-12-31", "container_instance": "Box 6", "box": "[Box 6]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_f072f43cbdb3fe2916ff7baca4eef35d"}, {"id": "ao_1101955", "object_id": "aspace_1cb76c60dd743d86cae1f9656046fbf0", "title": "Digital correspondence and emails", "display_date": "1988-1993", "date_expr": "1988-1993", "begin": "1988-01-01", "end": "1993-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_1cb76c60dd743d86cae1f9656046fbf0"}, {"id": "ao_1101857", "object_id": "aspace_3d4fdd5deb1621eb7d33b5360210a116", "title": "Foundation files, NEH reports, budgets", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 7", "box": "[Box 7]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101843", "kw_foundation"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_3d4fdd5deb1621eb7d33b5360210a116"}, {"id": "ao_1101858", "object_id": "aspace_3a0f107733d0912b867b7c3eeff65a8c", "title": "Kellogg Foundation records, Wallace House property files", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 8", "box": "[Box 8]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 17.0, "extents": ["17 folders"], "facets": ["series_ao_1101843", "kw_foundation"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_3a0f107733d0912b867b7c3eeff65a8c"}, {"id": "ao_1101850", "object_id": "aspace_4a1ee3b94dc81187ba727724a49a7643", "title": "Newsletter and the Journal of Michigan Fellows", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 8", "box": "[Box 8]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 10.0, "extents": ["10 folders"], "facets": ["series_ao_1101844", "kw_journal_of_michigan_fellow", "kw_publication"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_4a1ee3b94dc81187ba727724a49a7643"}, {"id": "ao_1101851", "object_id": "aspace_ebffa47d055128c004f4f5b5075266ce", "title": "The Journal of Michigan Fellows and the Michigan Journalist", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 9", "box": "[Box 9]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101844", "kw_journal_of_michigan_fellow", "kw_publication"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_ebffa47d055128c004f4f5b5075266ce"}, {"id": "ao_1101859", "object_id": "aspace_5310ddf0eef179ecb9195e41048055bb", "title": "", "display_date": "1997-1999", "date_expr": "1997-1999", "begin": "1997-01-01", "end": "1999-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_5310ddf0eef179ecb9195e41048055bb"}, {"id": "ao_1101968", "object_id": "aspace_a9020f318e95822c88ae7eff02cd8da8", "title": "Physical materials", "display_date": "2000-2007", "date_expr": "2000-2007", "begin": "2000-01-01", "end": "2007-12-31", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 9.0, "extents": ["9 folders"], "facets": ["series_ao_1101845"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_a9020f318e95822c88ae7eff02cd8da8"}, {"id": "ao_1101957", "object_id": "aspace_6d3b853286fb8420888738ac7423a199", "title": "Digital conference documents", "display_date": "2000", "date_expr": "2000", "begin": "2000-01-01", "end": "2000-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "kw_digital_conference"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_6d3b853286fb8420888738ac7423a199"}, {"id": "ao_1101864", "object_id": "aspace_0572e3780d8d83263e612ea5780e9203", "title": "Covering Assisted Death: The Press, the Law and Public Policy. Part 1", "display_date": "1999", "date_expr": "1999", "begin": "1999-01-01", "end": "1999-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_part_1", "kw_press", "kw_law_and_public_policy"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_0572e3780d8d83263e612ea5780e9203"}, {"id": "ao_1101865", "object_id": "aspace_a58080235bee601dd74629d15b7a00f0", "title": "Covering Assisted Death: The Press, the Law and Public Policy. Part 2", "display_date": "1999", "date_expr": "1999", "begin": "1999-01-01", "end": "1999-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_press", "kw_law_and_public_policy", "kw_part_2"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_a58080235bee601dd74629d15b7a00f0"}, {"id": "ao_1101866", "object_id": "aspace_5849bd47863842467c81f7ff0412b41d", "title": "Covering Managed Care: The Press and Public Policy. Tape 1", "display_date": "2000", "date_expr": "2000", "begin": "2000-01-01", "end": "2000-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_covering_managed_care", "kw_press_and_public_policy", "kw_press"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_5849bd47863842467c81f7ff0412b41d"}, {"id": "ao_1101867", "object_id": "aspace_54f65cfb1f994c90a2c6a05cfa306620", "title": "Covering Managed Care: The Press and Public Policy. Tape 2", "display_date": "2000", "date_expr": "2000", "begin": "2000-01-01", "end": "2000-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_covering_managed_care", "kw_press_and_public_policy", "kw_press"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_54f65cfb1f994c90a2c6a05cfa306620"}, {"id": "ao_1101868", "object_id": "aspace_d173088d7a8a6367b52869909eee2517", "title": "Covering Managed Care: The Press and Public Policy. Tape 3", "display_date": "2000", "date_expr": "2000", "begin": "2000-01-01", "end": "2000-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_covering_managed_care", "kw_press_and_public_policy", "kw_press"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_d173088d7a8a6367b52869909eee2517"}, {"id": "ao_1101862", "object_id": "aspace_a19bd258c63a4843a6862f55369ec651", "title": "Quality Pays: The Press and Public Policy. Part 1", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_part_1", "kw_press_and_public_policy", "kw_quality_pay", "kw_press"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_a19bd258c63a4843a6862f55369ec651"}, {"id": "ao_1101863", "object_id": "aspace_a0df6b8ca9d2ddec1df93afc126fe018", "title": "Quality Pays: The Press and Public Policy. Part 2", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_part_2", "kw_press_and_public_policy", "kw_quality_pay", "kw_press"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_a0df6b8ca9d2ddec1df93afc126fe018"}, {"id": "ao_1101861", "object_id": "aspace_ef1823d190c5ae951b9cc2ce9f6f9551", "title": "Covering Race Then and Now: The Press and Public Policy", "display_date": "2001", "date_expr": "2001", "begin": "2001-01-01", "end": "2001-12-31", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_press_and_public_policy", "kw_press"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_ef1823d190c5ae951b9cc2ce9f6f9551"}, {"id": "ao_1101894", "object_id": "aspace_634be84c23fc5adb37cc92e8a1eb0f74", "title": "\"The Food Page: The Press and Public Policy.\" Part one", "display_date": "September 15, 2003", "date_expr": "September 15, 2003", "begin": "2003-09-15", "end": "2003-09-15", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_press_and_public_policy", "kw_food_page", "kw_press"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_634be84c23fc5adb37cc92e8a1eb0f74"}, {"id": "ao_1101895", "object_id": "aspace_cc7fae2deabbfb94c1fc81160445a93c", "title": "\"The Food Page: The Press and Public Policy.\" Part two", "display_date": "September 15, 2003", "date_expr": "September 15, 2003", "begin": "2003-09-15", "end": "2003-09-15", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_press_and_public_policy", "kw_food_page", "kw_press"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_cc7fae2deabbfb94c1fc81160445a93c"}, {"id": "ao_1101892", "object_id": "aspace_b588c21127d67d0b0495474c89d8adb7", "title": "\"Women's Health: The Press and Public Policy.\" Session one", "display_date": "November 7, 2005", "date_expr": "November 7, 2005", "begin": "2005-11-07", "end": "2005-11-07", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_press_and_public_policy", "kw_woman_health", "kw_session_one", "kw_press"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_b588c21127d67d0b0495474c89d8adb7"}, {"id": "ao_1101893", "object_id": "aspace_5d998af3fe116b0d86953f42af4bdc0e", "title": "\"Women's Health: The Press and Public Policy.\" Session two", "display_date": "November 7, 2005", "date_expr": "November 7, 2005", "begin": "2005-11-07", "end": "2005-11-07", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_press_and_public_policy", "kw_woman_health", "kw_session_two", "kw_press"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_5d998af3fe116b0d86953f42af4bdc0e"}, {"id": "ao_1101896", "object_id": "aspace_f185d12c18e4186002f7dc96e33d60cf", "title": "\"Covering New Secrecy.\" Session one", "display_date": "January 8, 2007", "date_expr": "January 8, 2007", "begin": "2007-01-08", "end": "2007-01-08", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_session_one", "kw_covering_new_secrecy"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_f185d12c18e4186002f7dc96e33d60cf"}, {"id": "ao_1101897", "object_id": "aspace_dda7c33708b9c3a38db3c910536c7787", "title": "\"Covering New Secrecy.\" Session two", "display_date": "January 8, 2007", "date_expr": "January 8, 2007", "begin": "2008-01-08", "end": "2008-01-08", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_session_two", "kw_covering_new_secrecy"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_dda7c33708b9c3a38db3c910536c7787"}, {"id": "ao_1101969", "object_id": "aspace_91bc8c735752f8391fdde494b78054c8", "title": "Physical materials", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 5.0, "extents": ["5 folders"], "facets": ["series_ao_1101846"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_91bc8c735752f8391fdde494b78054c8"}, {"id": "ao_1101898", "object_id": "aspace_1fda8a7be26e1d0110be057a44d26046", "title": "Professor Eisendrath. Wallace House. Audiocassette", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 audiocassettes"], "facets": ["series_ao_1101846"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_1fda8a7be26e1d0110be057a44d26046"}, {"id": "ao_1101889", "object_id": "aspace_19d02de32163d4287995a188ff04e4e3", "title": "Digital conference materials", "display_date": "2008", "date_expr": "2008", "begin": "2008-01-01", "end": "2008-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101846", "kw_digital_conference"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_19d02de32163d4287995a188ff04e4e3"}, {"id": "ao_1101886", "object_id": "aspace_c35c8457071e768f28d4b94588fe34fb", "title": "\"Serious Stuff About Humor: What is it? Why is it?\" Session one", "display_date": "March 10, 2008", "date_expr": "March 10, 2008", "begin": "2008-03-10", "end": "2008-03-10", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101846", "kw_session_one", "kw_what_is_it_~3f~", "kw_it_~3f~", "kw_serious_stuff_about_humor"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_c35c8457071e768f28d4b94588fe34fb"}, {"id": "ao_1101887", "object_id": "aspace_9b46d03217b55d90fc396bd906061a21", "title": "\"Serious Stuff About Humor: What is it? Why is it?\" Session two", "display_date": "March 10, 2008", "date_expr": "March 10, 2008", "begin": "2008-03-01", "end": "2008-03-01", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101846", "kw_session_two", "kw_what_is_it_~3f~", "kw_it_~3f~", "kw_serious_stuff_about_humor"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_9b46d03217b55d90fc396bd906061a21"}, {"id": "ao_1101888", "object_id": "aspace_34f2ec68ec2c6101e64a81da0ce419d1", "title": "\"Sculpture Event Loop\"", "display_date": "March 4, 2008", "date_expr": "March 4, 2008", "begin": "2008-03-04", "end": "2008-03-04", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101846"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_34f2ec68ec2c6101e64a81da0ce419d1"}, {"id": "ao_1101848", "object_id": "aspace_b1520c5d0a36d0540efeb59a1e2cfa18", "title": "Interviews", "display_date": "1994-2000", "date_expr": "1994-2000", "begin": "1994-01-01", "end": "2000-12-31", "container_instance": "Box 12", "box": "[Box 12]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 9.0, "extents": ["9 folders"], "facets": ["series_ao_1101847"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_b1520c5d0a36d0540efeb59a1e2cfa18"}, {"id": "ao_1101849", "object_id": "aspace_ce602a2be458a96d77a76099be7b0213", "title": "Attaboy files", "display_date": "1990-2013", "date_expr": "1990-2013", "begin": "1990-01-01", "end": "2013-12-31", "container_instance": "Box 12", "box": "[Box 12]", "general_note": "(Consists of fellowship alumni accomplishments, publications, and correspondence.)", "scope_content": "", "physical_desc": "", "extent_value": 23.0, "extents": ["23 folders"], "facets": ["series_ao_1101847", "kw_correspondence", "kw_publication"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_ce602a2be458a96d77a76099be7b0213"}];
-    const FACETS = [{"id": "series_ao_1101885", "label": "Organizational history", "count": 2, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_7f3bfa63ae29151c224e1ac0c9fc8ce0"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_7f3bfa63ae29151c224e1ac0c9fc8ce0", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_7f3bfa63ae29151c224e1ac0c9fc8ce0"}]}, {"id": "series_ao_1099817", "label": "Correspondence", "count": 6, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_ba27f76d6a0d0621b7b6bc8ec4d39710"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_ba27f76d6a0d0621b7b6bc8ec4d39710", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_ba27f76d6a0d0621b7b6bc8ec4d39710"}]}, {"id": "series_ao_1101843", "label": "Financial and development records", "count": 2, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_059406e09a0c3f1604ac9484f9399dd6"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_059406e09a0c3f1604ac9484f9399dd6", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_059406e09a0c3f1604ac9484f9399dd6"}]}, {"id": "series_ao_1101844", "label": "Publications", "count": 2, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_b01c008507a514088cce3bd628a8ea54"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_b01c008507a514088cce3bd628a8ea54", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_b01c008507a514088cce3bd628a8ea54"}]}, {"id": "series_ao_1101845", "label": "Conferences", "count": 17, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_09c52b50185298e2afe1a5af4b12adc0"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_09c52b50185298e2afe1a5af4b12adc0", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_09c52b50185298e2afe1a5af4b12adc0"}]}, {"id": "series_ao_1101970", "label": "Conference recordings", "count": 14, "kind": "hierarchy", "parent_id": "series_ao_1101845", "object_ids": ["aspace_38e0d0f93d8a70b2a0a1d23e32c1dc01"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_38e0d0f93d8a70b2a0a1d23e32c1dc01", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_38e0d0f93d8a70b2a0a1d23e32c1dc01"}]}, {"id": "series_ao_1101846", "label": "Humor at Michigan program", "count": 6, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_86b216a39174cde7fedc9a707465c1c5"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_86b216a39174cde7fedc9a707465c1c5", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_86b216a39174cde7fedc9a707465c1c5"}]}, {"id": "series_ao_1101847", "label": "Fellows records", "count": 2, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_5779b08c3504fb27defa8a5d684160ce"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_5779b08c3504fb27defa8a5d684160ce", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_5779b08c3504fb27defa8a5d684160ce"}]}, {"id": "kw_correspondence", "label": "correspondence", "count": 7, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": ["series_ao_1099817"], "direct_file_row_ids": ["ao_1101849", "ao_1101955"], "finding_aid_links": []}, {"id": "kw_foundation", "label": "Foundation", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101857", "ao_1101858"], "finding_aid_links": []}, {"id": "kw_journal_of_michigan_fellow", "label": "Journal of Michigan Fellows", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101850", "ao_1101851"], "finding_aid_links": []}, {"id": "kw_digital_conference", "label": "Digital conference", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101889", "ao_1101957"], "finding_aid_links": []}, {"id": "kw_part_1", "label": "Part 1", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101862", "ao_1101864"], "finding_aid_links": []}, {"id": "kw_press", "label": "Press", "count": 12, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101861", "ao_1101862", "ao_1101863", "ao_1101864", "ao_1101865", "ao_1101866", "ao_1101867", "ao_1101868", "ao_1101892", "ao_1101893", "ao_1101894", "ao_1101895"], "finding_aid_links": []}, {"id": "kw_law_and_public_policy", "label": "Law and Public Policy", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101864", "ao_1101865"], "finding_aid_links": []}, {"id": "kw_part_2", "label": "Part 2", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101863", "ao_1101865"], "finding_aid_links": []}, {"id": "kw_press_and_public_policy", "label": "Press and Public Policy", "count": 10, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101861", "ao_1101862", "ao_1101863", "ao_1101866", "ao_1101867", "ao_1101868", "ao_1101892", "ao_1101893", "ao_1101894", "ao_1101895"], "finding_aid_links": []}, {"id": "kw_covering_managed_care", "label": "Covering Managed Care", "count": 3, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101866", "ao_1101867", "ao_1101868"], "finding_aid_links": []}, {"id": "kw_quality_pay", "label": "Quality Pays", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101862", "ao_1101863"], "finding_aid_links": []}, {"id": "kw_food_page", "label": "Food Page", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101894", "ao_1101895"], "finding_aid_links": []}, {"id": "kw_woman_health", "label": "Women's Health", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101892", "ao_1101893"], "finding_aid_links": []}, {"id": "kw_session_one", "label": "Session one", "count": 3, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101886", "ao_1101892", "ao_1101896"], "finding_aid_links": []}, {"id": "kw_session_two", "label": "Session two", "count": 3, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101887", "ao_1101893", "ao_1101897"], "finding_aid_links": []}, {"id": "kw_covering_new_secrecy", "label": "Covering New Secrecy", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101896", "ao_1101897"], "finding_aid_links": []}, {"id": "kw_what_is_it_~3f~", "label": "What is it ?", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101886", "ao_1101887"], "finding_aid_links": []}, {"id": "kw_it_~3f~", "label": "it ?", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101886", "ao_1101887"], "finding_aid_links": []}, {"id": "kw_serious_stuff_about_humor", "label": "Serious Stuff About Humor", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101886", "ao_1101887"], "finding_aid_links": []}, {"id": "kw_publication", "label": "publications", "count": 3, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": ["series_ao_1101844"], "direct_file_row_ids": ["ao_1101849"], "finding_aid_links": []}];
+    const ROWS = [{"id": "ao_1101965", "object_id": "aspace_2eb099415f4d40837abc28ca72bee6e5", "title": "Physical materials", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 1", "box": "[Box 1]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 6.0, "extents": ["6 folders"], "facets": ["series_ao_1101885"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_2eb099415f4d40837abc28ca72bee6e5"}, {"id": "ao_1101956", "object_id": "aspace_99e1412aec82762398b22217a90d16c6", "title": "Wallace House dedication recording", "display_date": "April 14, 1993", "date_expr": "April 14, 1993", "begin": "1993-04-14", "end": "1993-04-14", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101885", "kw_recording"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_99e1412aec82762398b22217a90d16c6"}, {"id": "ao_1101852", "object_id": "aspace_3e7cca45a390583c52a5ab4b7b4cd889", "title": "", "display_date": "1972-1976", "date_expr": "1972-1976", "begin": "1972-01-01", "end": "1976-12-31", "container_instance": "Box 2", "box": "[Box 2]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_3e7cca45a390583c52a5ab4b7b4cd889"}, {"id": "ao_1101853", "object_id": "aspace_7ff891ffc4388f67f72beda688661b7c", "title": "", "display_date": "1976-1980", "date_expr": "1976-1980", "begin": "1976-01-01", "end": "1980-12-31", "container_instance": "Box 3", "box": "[Box 3]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_7ff891ffc4388f67f72beda688661b7c"}, {"id": "ao_1101854", "object_id": "aspace_cd7d947fde8278c1da251ea172119c02", "title": "", "display_date": "1981-1989", "date_expr": "1981-1989", "begin": "1981-01-01", "end": "1989-12-31", "container_instance": "Box 4", "box": "[Box 4]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_cd7d947fde8278c1da251ea172119c02"}, {"id": "ao_1101855", "object_id": "aspace_d583bbeff0a5dd8d431ec64e48fa8282", "title": "", "display_date": "1989-1993", "date_expr": "1989-1993", "begin": "1989-01-01", "end": "1993-12-31", "container_instance": "Box 5", "box": "[Box 5]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_d583bbeff0a5dd8d431ec64e48fa8282"}, {"id": "ao_1101856", "object_id": "aspace_f072f43cbdb3fe2916ff7baca4eef35d", "title": "", "display_date": "1999-2014", "date_expr": "1999-2014", "begin": "1999-01-01", "end": "2014-12-31", "container_instance": "Box 6", "box": "[Box 6]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_f072f43cbdb3fe2916ff7baca4eef35d"}, {"id": "ao_1101955", "object_id": "aspace_1cb76c60dd743d86cae1f9656046fbf0", "title": "Digital correspondence and emails", "display_date": "1988-1993", "date_expr": "1988-1993", "begin": "1988-01-01", "end": "1993-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1099817", "kw_correspondence"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_1cb76c60dd743d86cae1f9656046fbf0"}, {"id": "ao_1101857", "object_id": "aspace_3d4fdd5deb1621eb7d33b5360210a116", "title": "Foundation files, NEH reports, budgets", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 7", "box": "[Box 7]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101843", "kw_foundation"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_3d4fdd5deb1621eb7d33b5360210a116"}, {"id": "ao_1101858", "object_id": "aspace_3a0f107733d0912b867b7c3eeff65a8c", "title": "Kellogg Foundation records, Wallace House property files", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 8", "box": "[Box 8]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 17.0, "extents": ["17 folders"], "facets": ["series_ao_1101843", "kw_foundation"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_3a0f107733d0912b867b7c3eeff65a8c"}, {"id": "ao_1101850", "object_id": "aspace_4a1ee3b94dc81187ba727724a49a7643", "title": "Newsletter and the Journal of Michigan Fellows", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 8", "box": "[Box 8]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 10.0, "extents": ["10 folders"], "facets": ["series_ao_1101844", "kw_fellow", "kw_journal_of_michigan_fellow", "kw_publication"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_4a1ee3b94dc81187ba727724a49a7643"}, {"id": "ao_1101851", "object_id": "aspace_ebffa47d055128c004f4f5b5075266ce", "title": "The Journal of Michigan Fellows and the Michigan Journalist", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 9", "box": "[Box 9]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101844", "kw_fellow", "kw_journal_of_michigan_fellow", "kw_publication"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_ebffa47d055128c004f4f5b5075266ce"}, {"id": "ao_1101859", "object_id": "aspace_5310ddf0eef179ecb9195e41048055bb", "title": "", "display_date": "1997-1999", "date_expr": "1997-1999", "begin": "1997-01-01", "end": "1999-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "kw_conference"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_5310ddf0eef179ecb9195e41048055bb"}, {"id": "ao_1101968", "object_id": "aspace_a9020f318e95822c88ae7eff02cd8da8", "title": "Physical materials", "display_date": "2000-2007", "date_expr": "2000-2007", "begin": "2000-01-01", "end": "2007-12-31", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 9.0, "extents": ["9 folders"], "facets": ["series_ao_1101845", "kw_conference"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_a9020f318e95822c88ae7eff02cd8da8"}, {"id": "ao_1101957", "object_id": "aspace_6d3b853286fb8420888738ac7423a199", "title": "Digital conference documents", "display_date": "2000", "date_expr": "2000", "begin": "2000-01-01", "end": "2000-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "kw_conference", "kw_digital_conference"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_6d3b853286fb8420888738ac7423a199"}, {"id": "ao_1101864", "object_id": "aspace_0572e3780d8d83263e612ea5780e9203", "title": "Covering Assisted Death: The Press, the Law and Public Policy. Part 1", "display_date": "1999", "date_expr": "1999", "begin": "1999-01-01", "end": "1999-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_covering_assisted_death", "kw_public_policy", "kw_covering", "kw_part_1"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_0572e3780d8d83263e612ea5780e9203"}, {"id": "ao_1101865", "object_id": "aspace_a58080235bee601dd74629d15b7a00f0", "title": "Covering Assisted Death: The Press, the Law and Public Policy. Part 2", "display_date": "1999", "date_expr": "1999", "begin": "1999-01-01", "end": "1999-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_covering_assisted_death", "kw_public_policy", "kw_covering", "kw_part_2"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_a58080235bee601dd74629d15b7a00f0"}, {"id": "ao_1101866", "object_id": "aspace_5849bd47863842467c81f7ff0412b41d", "title": "Covering Managed Care: The Press and Public Policy. Tape 1", "display_date": "2000", "date_expr": "2000", "begin": "2000-01-01", "end": "2000-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_public_policy", "kw_covering", "kw_covering_managed_care", "kw_press_and_public_policy"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_5849bd47863842467c81f7ff0412b41d"}, {"id": "ao_1101867", "object_id": "aspace_54f65cfb1f994c90a2c6a05cfa306620", "title": "Covering Managed Care: The Press and Public Policy. Tape 2", "display_date": "2000", "date_expr": "2000", "begin": "2000-01-01", "end": "2000-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_public_policy", "kw_covering", "kw_covering_managed_care", "kw_press_and_public_policy"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_54f65cfb1f994c90a2c6a05cfa306620"}, {"id": "ao_1101868", "object_id": "aspace_d173088d7a8a6367b52869909eee2517", "title": "Covering Managed Care: The Press and Public Policy. Tape 3", "display_date": "2000", "date_expr": "2000", "begin": "2000-01-01", "end": "2000-12-31", "container_instance": "Box 10", "box": "[Box 10]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_public_policy", "kw_covering", "kw_covering_managed_care", "kw_press_and_public_policy"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_d173088d7a8a6367b52869909eee2517"}, {"id": "ao_1101862", "object_id": "aspace_a19bd258c63a4843a6862f55369ec651", "title": "Quality Pays: The Press and Public Policy. Part 1", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_public_policy", "kw_part_1", "kw_press_and_public_policy", "kw_quality_pay"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_a19bd258c63a4843a6862f55369ec651"}, {"id": "ao_1101863", "object_id": "aspace_a0df6b8ca9d2ddec1df93afc126fe018", "title": "Quality Pays: The Press and Public Policy. Part 2", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_public_policy", "kw_part_2", "kw_press_and_public_policy", "kw_quality_pay"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_a0df6b8ca9d2ddec1df93afc126fe018"}, {"id": "ao_1101861", "object_id": "aspace_ef1823d190c5ae951b9cc2ce9f6f9551", "title": "Covering Race Then and Now: The Press and Public Policy", "display_date": "2001", "date_expr": "2001", "begin": "2001-01-01", "end": "2001-12-31", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 videocassettes (VHS)"], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_public_policy", "kw_covering", "kw_press_and_public_policy"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_ef1823d190c5ae951b9cc2ce9f6f9551"}, {"id": "ao_1101894", "object_id": "aspace_634be84c23fc5adb37cc92e8a1eb0f74", "title": "\"The Food Page: The Press and Public Policy.\" Part one", "display_date": "September 15, 2003", "date_expr": "September 15, 2003", "begin": "2003-09-15", "end": "2003-09-15", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_public_policy", "kw_press_and_public_policy", "kw_food_page", "kw_one"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_634be84c23fc5adb37cc92e8a1eb0f74"}, {"id": "ao_1101895", "object_id": "aspace_cc7fae2deabbfb94c1fc81160445a93c", "title": "\"The Food Page: The Press and Public Policy.\" Part two", "display_date": "September 15, 2003", "date_expr": "September 15, 2003", "begin": "2003-09-15", "end": "2003-09-15", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_public_policy", "kw_press_and_public_policy", "kw_food_page", "kw_two"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_cc7fae2deabbfb94c1fc81160445a93c"}, {"id": "ao_1101892", "object_id": "aspace_b588c21127d67d0b0495474c89d8adb7", "title": "\"Women's Health: The Press and Public Policy.\" Session one", "display_date": "November 7, 2005", "date_expr": "November 7, 2005", "begin": "2005-11-07", "end": "2005-11-07", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_public_policy", "kw_press_and_public_policy", "kw_one", "kw_health", "kw_session", "kw_session_one", "kw_woman_health", "kw_woman"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_b588c21127d67d0b0495474c89d8adb7"}, {"id": "ao_1101893", "object_id": "aspace_5d998af3fe116b0d86953f42af4bdc0e", "title": "\"Women's Health: The Press and Public Policy.\" Session two", "display_date": "November 7, 2005", "date_expr": "November 7, 2005", "begin": "2005-11-07", "end": "2005-11-07", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_public_policy", "kw_press_and_public_policy", "kw_two", "kw_health", "kw_session", "kw_woman_health", "kw_woman", "kw_session_two"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_5d998af3fe116b0d86953f42af4bdc0e"}, {"id": "ao_1101896", "object_id": "aspace_f185d12c18e4186002f7dc96e33d60cf", "title": "\"Covering New Secrecy.\" Session one", "display_date": "January 8, 2007", "date_expr": "January 8, 2007", "begin": "2007-01-08", "end": "2007-01-08", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_covering", "kw_one", "kw_session", "kw_session_one", "kw_covering_new_secrecy"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_f185d12c18e4186002f7dc96e33d60cf"}, {"id": "ao_1101897", "object_id": "aspace_dda7c33708b9c3a38db3c910536c7787", "title": "\"Covering New Secrecy.\" Session two", "display_date": "January 8, 2007", "date_expr": "January 8, 2007", "begin": "2008-01-08", "end": "2008-01-08", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101845", "series_ao_1101970", "kw_recording", "kw_conference", "kw_covering", "kw_two", "kw_session", "kw_session_two", "kw_covering_new_secrecy"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_dda7c33708b9c3a38db3c910536c7787"}, {"id": "ao_1101969", "object_id": "aspace_91bc8c735752f8391fdde494b78054c8", "title": "Physical materials", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 5.0, "extents": ["5 folders"], "facets": ["series_ao_1101846", "kw_humor"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_91bc8c735752f8391fdde494b78054c8"}, {"id": "ao_1101898", "object_id": "aspace_1fda8a7be26e1d0110be057a44d26046", "title": "Professor Eisendrath. Wallace House. Audiocassette", "display_date": "undated", "date_expr": "", "begin": "", "end": "", "container_instance": "Box 11", "box": "[Box 11]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 1.0, "extents": ["1 audiocassettes"], "facets": ["series_ao_1101846", "kw_humor"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_1fda8a7be26e1d0110be057a44d26046"}, {"id": "ao_1101889", "object_id": "aspace_19d02de32163d4287995a188ff04e4e3", "title": "Digital conference materials", "display_date": "2008", "date_expr": "2008", "begin": "2008-01-01", "end": "2008-12-31", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101846", "kw_conference", "kw_digital_conference", "kw_humor"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_19d02de32163d4287995a188ff04e4e3"}, {"id": "ao_1101886", "object_id": "aspace_c35c8457071e768f28d4b94588fe34fb", "title": "\"Serious Stuff About Humor: What is it? Why is it?\" Session one", "display_date": "March 10, 2008", "date_expr": "March 10, 2008", "begin": "2008-03-10", "end": "2008-03-10", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101846", "kw_one", "kw_session", "kw_session_one", "kw_serious_stuff_about_humor", "kw_what_is_it_~3f~", "kw_it_~3f~", "kw_humor"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_c35c8457071e768f28d4b94588fe34fb"}, {"id": "ao_1101887", "object_id": "aspace_9b46d03217b55d90fc396bd906061a21", "title": "\"Serious Stuff About Humor: What is it? Why is it?\" Session two", "display_date": "March 10, 2008", "date_expr": "March 10, 2008", "begin": "2008-03-01", "end": "2008-03-01", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101846", "kw_two", "kw_session", "kw_session_two", "kw_serious_stuff_about_humor", "kw_what_is_it_~3f~", "kw_it_~3f~", "kw_humor"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_9b46d03217b55d90fc396bd906061a21"}, {"id": "ao_1101888", "object_id": "aspace_34f2ec68ec2c6101e64a81da0ce419d1", "title": "\"Sculpture Event Loop\"", "display_date": "March 4, 2008", "date_expr": "March 4, 2008", "begin": "2008-03-04", "end": "2008-03-04", "container_instance": "", "box": "", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": null, "extents": [], "facets": ["series_ao_1101846", "kw_humor"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_34f2ec68ec2c6101e64a81da0ce419d1"}, {"id": "ao_1101848", "object_id": "aspace_b1520c5d0a36d0540efeb59a1e2cfa18", "title": "Interviews", "display_date": "1994-2000", "date_expr": "1994-2000", "begin": "1994-01-01", "end": "2000-12-31", "container_instance": "Box 12", "box": "[Box 12]", "general_note": "", "scope_content": "", "physical_desc": "", "extent_value": 9.0, "extents": ["9 folders"], "facets": ["series_ao_1101847", "kw_fellow"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_b1520c5d0a36d0540efeb59a1e2cfa18"}, {"id": "ao_1101849", "object_id": "aspace_ce602a2be458a96d77a76099be7b0213", "title": "Attaboy files", "display_date": "1990-2013", "date_expr": "1990-2013", "begin": "1990-01-01", "end": "2013-12-31", "container_instance": "Box 12", "box": "[Box 12]", "general_note": "(Consists of fellowship alumni accomplishments, publications, and correspondence.)", "scope_content": "", "physical_desc": "", "extent_value": 23.0, "extents": ["23 folders"], "facets": ["series_ao_1101847", "kw_correspondence", "kw_fellow", "kw_publication"], "finding_aid_url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_ce602a2be458a96d77a76099be7b0213"}];
+    const FACETS = [{"id": "series_ao_1101885", "label": "Organizational history", "count": 2, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_7f3bfa63ae29151c224e1ac0c9fc8ce0"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_7f3bfa63ae29151c224e1ac0c9fc8ce0", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_7f3bfa63ae29151c224e1ac0c9fc8ce0"}]}, {"id": "series_ao_1099817", "label": "Correspondence", "count": 6, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_ba27f76d6a0d0621b7b6bc8ec4d39710"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_ba27f76d6a0d0621b7b6bc8ec4d39710", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_ba27f76d6a0d0621b7b6bc8ec4d39710"}]}, {"id": "series_ao_1101843", "label": "Financial and development records", "count": 2, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_059406e09a0c3f1604ac9484f9399dd6"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_059406e09a0c3f1604ac9484f9399dd6", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_059406e09a0c3f1604ac9484f9399dd6"}]}, {"id": "series_ao_1101844", "label": "Publications", "count": 2, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_b01c008507a514088cce3bd628a8ea54"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_b01c008507a514088cce3bd628a8ea54", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_b01c008507a514088cce3bd628a8ea54"}]}, {"id": "series_ao_1101845", "label": "Conferences", "count": 17, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_09c52b50185298e2afe1a5af4b12adc0"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_09c52b50185298e2afe1a5af4b12adc0", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_09c52b50185298e2afe1a5af4b12adc0"}]}, {"id": "series_ao_1101970", "label": "Conference recordings", "count": 14, "kind": "hierarchy", "parent_id": "series_ao_1101845", "object_ids": ["aspace_38e0d0f93d8a70b2a0a1d23e32c1dc01"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_38e0d0f93d8a70b2a0a1d23e32c1dc01", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_38e0d0f93d8a70b2a0a1d23e32c1dc01"}]}, {"id": "series_ao_1101846", "label": "Humor at Michigan program", "count": 6, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_86b216a39174cde7fedc9a707465c1c5"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_86b216a39174cde7fedc9a707465c1c5", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_86b216a39174cde7fedc9a707465c1c5"}]}, {"id": "series_ao_1101847", "label": "Fellows records", "count": 2, "kind": "hierarchy", "parent_id": null, "object_ids": ["aspace_5779b08c3504fb27defa8a5d684160ce"], "matched_hierarchy_ids": [], "direct_file_row_ids": [], "finding_aid_links": [{"object_id": "aspace_5779b08c3504fb27defa8a5d684160ce", "url": "https://findingaids.lib.umich.edu/catalog/umich-bhl-2026043_aspace_5779b08c3504fb27defa8a5d684160ce"}]}, {"id": "kw_recording", "label": "recording", "count": 15, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": ["series_ao_1101970"], "direct_file_row_ids": ["ao_1101956"], "finding_aid_links": []}, {"id": "kw_correspondence", "label": "correspondence", "count": 7, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": ["series_ao_1099817"], "direct_file_row_ids": ["ao_1101849", "ao_1101955"], "finding_aid_links": []}, {"id": "kw_foundation", "label": "Foundation", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101857", "ao_1101858"], "finding_aid_links": []}, {"id": "kw_fellow", "label": "Fellows", "count": 4, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": ["series_ao_1101847"], "direct_file_row_ids": ["ao_1101850", "ao_1101851"], "finding_aid_links": []}, {"id": "kw_journal_of_michigan_fellow", "label": "Journal of Michigan Fellows", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101850", "ao_1101851"], "finding_aid_links": []}, {"id": "kw_conference", "label": "conference", "count": 18, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": ["series_ao_1101845", "series_ao_1101970"], "direct_file_row_ids": ["ao_1101889", "ao_1101957"], "finding_aid_links": []}, {"id": "kw_digital_conference", "label": "Digital conference", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101889", "ao_1101957"], "finding_aid_links": []}, {"id": "kw_covering_assisted_death", "label": "Covering Assisted Death", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101864", "ao_1101865"], "finding_aid_links": []}, {"id": "kw_covering", "label": "Covering", "count": 8, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101861", "ao_1101864", "ao_1101865", "ao_1101866", "ao_1101867", "ao_1101868", "ao_1101896", "ao_1101897"], "finding_aid_links": []}, {"id": "kw_public_policy", "label": "Public Policy", "count": 12, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101861", "ao_1101862", "ao_1101863", "ao_1101864", "ao_1101865", "ao_1101866", "ao_1101867", "ao_1101868", "ao_1101892", "ao_1101893", "ao_1101894", "ao_1101895"], "finding_aid_links": []}, {"id": "kw_part_1", "label": "Part 1", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101862", "ao_1101864"], "finding_aid_links": []}, {"id": "kw_part_2", "label": "Part 2", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101863", "ao_1101865"], "finding_aid_links": []}, {"id": "kw_press_and_public_policy", "label": "Press and Public Policy", "count": 10, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101861", "ao_1101862", "ao_1101863", "ao_1101866", "ao_1101867", "ao_1101868", "ao_1101892", "ao_1101893", "ao_1101894", "ao_1101895"], "finding_aid_links": []}, {"id": "kw_covering_managed_care", "label": "Covering Managed Care", "count": 3, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101866", "ao_1101867", "ao_1101868"], "finding_aid_links": []}, {"id": "kw_quality_pay", "label": "Quality Pays", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101862", "ao_1101863"], "finding_aid_links": []}, {"id": "kw_food_page", "label": "Food Page", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101894", "ao_1101895"], "finding_aid_links": []}, {"id": "kw_one", "label": "one", "count": 4, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101886", "ao_1101892", "ao_1101894", "ao_1101896"], "finding_aid_links": []}, {"id": "kw_two", "label": "two", "count": 4, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101887", "ao_1101893", "ao_1101895", "ao_1101897"], "finding_aid_links": []}, {"id": "kw_health", "label": "Health", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101892", "ao_1101893"], "finding_aid_links": []}, {"id": "kw_session", "label": "Session", "count": 6, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101886", "ao_1101887", "ao_1101892", "ao_1101893", "ao_1101896", "ao_1101897"], "finding_aid_links": []}, {"id": "kw_session_one", "label": "Session one", "count": 3, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101886", "ao_1101892", "ao_1101896"], "finding_aid_links": []}, {"id": "kw_woman_health", "label": "Women's Health", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101892", "ao_1101893"], "finding_aid_links": []}, {"id": "kw_woman", "label": "Women's", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101892", "ao_1101893"], "finding_aid_links": []}, {"id": "kw_session_two", "label": "Session two", "count": 3, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101887", "ao_1101893", "ao_1101897"], "finding_aid_links": []}, {"id": "kw_covering_new_secrecy", "label": "Covering New Secrecy", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101896", "ao_1101897"], "finding_aid_links": []}, {"id": "kw_what_is_it_~3f~", "label": "What is it ?", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101886", "ao_1101887"], "finding_aid_links": []}, {"id": "kw_it_~3f~", "label": "it ?", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101886", "ao_1101887"], "finding_aid_links": []}, {"id": "kw_humor", "label": "Humor", "count": 6, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": ["series_ao_1101846"], "direct_file_row_ids": ["ao_1101886", "ao_1101887"], "finding_aid_links": []}, {"id": "kw_serious_stuff_about_humor", "label": "Serious Stuff About Humor", "count": 2, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": [], "direct_file_row_ids": ["ao_1101886", "ao_1101887"], "finding_aid_links": []}, {"id": "kw_publication", "label": "publications", "count": 3, "kind": "keyword", "parent_id": null, "object_ids": [], "matched_hierarchy_ids": ["series_ao_1101844"], "direct_file_row_ids": ["ao_1101849"], "finding_aid_links": []}];
     const DEFAULT_KEYWORD_MIN_HITS = 1;
     const FACET_SPOTLIGHT_GROUPING_THRESHOLD = 100;
     const FACET_COLLAPSE_THRESHOLD = 100;
@@ -1245,6 +1348,9 @@
     const clearFacets = document.getElementById('clearFacets');
     const findingAidLink = document.getElementById('findingAidLink');
     const networkContextMenu = document.getElementById('networkContextMenu');
+    const hiddenFileCount = document.getElementById('hiddenFileCount');
+    const hiddenFileCountText = document.getElementById('hiddenFileCountText');
+    const revealHiddenFilesButton = document.getElementById('revealHiddenFiles');
     const themeToggle = document.getElementById('themeToggle');
     const settingsButton = document.getElementById('settingsButton');
     const settingsPanel = document.getElementById('settingsPanel');
@@ -1373,6 +1479,7 @@
     const KEYWORD_INACTIVE_FACETS_KEY = `rhizomatica-keyword-inactive-facets:${window.location.pathname}`;
     let keywordMinHits = DEFAULT_KEYWORD_MIN_HITS;
     let inactiveKeywordFacetIds = new Set();
+    const hiddenKeywordFacetIds = new Set();
     const addedKeywordFacetIds = new Set();
     const removedKeywordFacetIds = new Set();
     try {
@@ -1553,10 +1660,18 @@
       return true;
     }
 
-    function getVisibleRows() {
+    function getSpotlightRows() {
       const timelineOn = timelineToggle.checked && !!slider.noUiSlider;
       const { startDate, endDate } = currentRange();
       return ROWS.filter(row => rowMatchesTimeline(row, timelineOn, startDate, endDate) && rowMatchesFacets(row));
+    }
+
+    function rowIsHiddenByKeywordFacet(row) {
+      return row.facets.some(facetId => hiddenKeywordFacetIds.has(facetId));
+    }
+
+    function getVisibleRows() {
+      return getSpotlightRows().filter(row => !rowIsHiddenByKeywordFacet(row));
     }
 
     function getTimelineRows() {
@@ -1631,7 +1746,9 @@
 
     function showFindingAidContextMenu(event, nodeId, pointer = null) {
       const links = nodeId === null ? [] : getNetworkContextLinks(nodeId);
-      if (!links.length || !event) {
+      const facet = nodeId === null ? null : FACETS_BY_ID.get(nodeId);
+      const canHideRelatedFiles = facet?.kind === 'keyword';
+      if ((!links.length && !canHideRelatedFiles) || !event) {
         hideNetworkContextMenu();
         return;
       }
@@ -1652,6 +1769,43 @@
         networkContextMenu.appendChild(item);
       });
 
+      if (canHideRelatedFiles) {
+        if (links.length) {
+          const separator = document.createElement('div');
+          separator.className = 'network-context-menu-separator';
+          separator.setAttribute('role', 'separator');
+          networkContextMenu.appendChild(separator);
+        }
+
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'network-context-menu-action';
+        action.setAttribute('role', 'menuitem');
+        action.textContent = hiddenKeywordFacetIds.has(facet.id)
+          ? 'Reveal related files'
+          : 'Hide related files';
+        action.addEventListener('click', () => {
+          if (hiddenKeywordFacetIds.has(facet.id)) {
+            hiddenKeywordFacetIds.delete(facet.id);
+          } else {
+            hiddenKeywordFacetIds.add(facet.id);
+          }
+          const selectedRow = ROWS_BY_ID.get(selectedRowId);
+          if (selectedRow && rowIsHiddenByKeywordFacet(selectedRow)) {
+            selectedRowId = null;
+          }
+          const hoveredRow = ROWS_BY_ID.get(hoveredRowId);
+          if (hoveredRow && rowIsHiddenByKeywordFacet(hoveredRow)) {
+            hoveredRowId = null;
+          }
+          hoveredGroupNodeId = null;
+          network.releaseNode();
+          hideNetworkContextMenu();
+          render();
+        });
+        networkContextMenu.appendChild(action);
+      }
+
       networkContextMenu.hidden = false;
       const bounds = container.getBoundingClientRect();
       const x = Number.isFinite(event.clientX)
@@ -1665,7 +1819,7 @@
         `${Math.max(8, Math.min(x, window.innerWidth - menuBounds.width - 8))}px`;
       networkContextMenu.style.top =
         `${Math.max(8, Math.min(y, window.innerHeight - menuBounds.height - 8))}px`;
-      networkContextMenu.querySelector('a')?.focus();
+      networkContextMenu.querySelector('a, button')?.focus();
     }
 
     function showNetworkContextMenu(params) {
@@ -1696,6 +1850,13 @@
     });
     document.addEventListener('scroll', hideNetworkContextMenu, true);
     window.addEventListener('resize', hideNetworkContextMenu);
+    revealHiddenFilesButton.addEventListener('click', () => {
+      if (!hiddenKeywordFacetIds.size) return;
+      hiddenKeywordFacetIds.clear();
+      hoveredGroupNodeId = null;
+      network.releaseNode();
+      render();
+    });
 
     const maxExtentValue = ROWS.reduce((maximum, row) => Math.max(maximum, row.extent_value || 0), 0);
 
@@ -2056,8 +2217,13 @@
         });
       });
 
+      hiddenKeywordFacetIds.forEach(facetId => visibleFacetIds.add(facetId));
       const facetNodes = [];
-      getActiveFacets().forEach(f => {
+      const facetsForNetwork = new Map(
+        [...getActiveFacets(), ...FACETS.filter(facet => hiddenKeywordFacetIds.has(facet.id))]
+          .map(facet => [facet.id, facet])
+      );
+      facetsForNetwork.forEach(f => {
         const supportsKeywordSpotlight = keywordSpotlighted && (
           (f.kind === 'hierarchy' && visibleFacetIds.has(f.id)) ||
           (f.kind === 'keyword' && visibleFacetIds.has(f.id))
@@ -2416,6 +2582,9 @@
 
     function renderFacetList(rows) {
       const counts = buildFacetCounts(rows);
+      const hiddenFacetCounts = hiddenKeywordFacetIds.size
+        ? buildFacetCounts(getSpotlightRows())
+        : new Map();
       const keywordSpotlighted = hasKeywordSpotlight();
       const hasMatchingFiles = facet => selectedFacetIds.has(facet.id) || (counts.get(facet.id) || 0) > 0;
       const childrenByParent = HIERARCHY_CHILDREN_BY_PARENT;
@@ -2460,13 +2629,17 @@
 
       const facetButton = facet => {
         const count = counts.get(facet.id) || 0;
+        const hiddenCount = hiddenKeywordFacetIds.has(facet.id)
+          ? hiddenFacetCounts.get(facet.id) || 0
+          : 0;
         const countLabel = keywordSpotlighted ? `${count} (of ${facet.count})` : count;
         const active = !inactiveKeywordFacetIds.has(facet.id);
+        const hiddenRelatedFiles = hiddenKeywordFacetIds.has(facet.id);
         return `
           <div class="keyword-facet-row">
-            <button type="button" class="facet-pill keyword-facet ${active ? '' : 'inactive'} ${selectedFacetIds.has(facet.id) ? 'selected' : ''}" data-facet-id="${escapeHtml(facet.id)}" ${active ? '' : 'disabled'}>
+            <button type="button" class="facet-pill keyword-facet ${active ? '' : 'inactive'} ${selectedFacetIds.has(facet.id) ? 'selected' : ''} ${hiddenRelatedFiles ? 'hidden-related-files' : ''}" data-facet-id="${escapeHtml(facet.id)}"${hiddenRelatedFiles ? ' title="Related files hidden; right-click to reveal"' : ''} ${active ? '' : 'disabled'}>
               <span class="facet-label">${escapeHtml(facet.label)}</span>
-              <span class="count">${countLabel}</span>
+              <span class="count">${hiddenRelatedFiles ? `${hiddenCount} hidden` : countLabel}</span>
             </button>
             <label class="facet-active-toggle" title="Include this keyword in the network and file spotlights">
               <input type="checkbox" role="switch" data-keyword-active-id="${escapeHtml(facet.id)}" aria-label="Show ${escapeHtml(facet.label)} in the network and file spotlights" ${active ? 'checked' : ''}>
@@ -2477,7 +2650,7 @@
 
       hierarchyFacetList.innerHTML = rootFacets.map(facet => renderFacet(facet)).join('');
       const keywordFacets = getKeywordFacetsAboveThreshold()
-        .filter(facet => hasMatchingFiles(facet))
+        .filter(facet => hasMatchingFiles(facet) || hiddenKeywordFacetIds.has(facet.id))
         .sort((a, b) => {
           const alphabeticalOrder = a.label.localeCompare(b.label);
           if (keywordFacetSort.checked) {
@@ -2488,7 +2661,6 @@
       keywordFacetCount.textContent = keywordFacets.length;
       keywordSortAlphabetical.classList.toggle('active', !keywordFacetSort.checked);
       keywordSortConnections.classList.toggle('active', keywordFacetSort.checked);
-      allKeywordFacetSort.value = keywordFacetSort.checked ? 'hits' : 'alphabetical';
       keywordFacetList.innerHTML = keywordFacets.length
         ? keywordFacets.map(facet => facetButton(facet)).join('')
         : '<div class="detail-panel empty">No keyword facets match the current spotlight.</div>';
@@ -2497,7 +2669,7 @@
         .filter(facet => facet.kind === 'keyword')
         .sort((a, b) => {
           const alphabeticalOrder = a.label.localeCompare(b.label);
-          if (keywordFacetSort.checked) {
+          if (allKeywordFacetSort.value === 'hits') {
             return b.count - a.count || alphabeticalOrder;
           }
           return alphabeticalOrder;
@@ -2599,15 +2771,25 @@
       clearFacets.disabled = selectedFacetIds.size === 0;
     }
 
-    function renderRowList(rows, matchingRowCount = rows.length) {
+    function renderRowList(
+      rows,
+      matchingRowCount = rows.length,
+      hiddenByKeywordCount = 0
+    ) {
       const hiddenRowCount = matchingRowCount - rows.length;
+      hiddenFileCount.hidden = hiddenByKeywordCount === 0;
+      hiddenFileCountText.textContent = hiddenByKeywordCount
+        ? `${hiddenByKeywordCount} ${hiddenByKeywordCount === 1 ? 'file' : 'files'} hidden by keyword facets`
+        : '';
       rowCount.textContent = hiddenRowCount > 0
         ? `${rows.length} shown, ${hiddenRowCount} hidden in collapsed facets`
         : `${rows.length} matching row${rows.length === 1 ? '' : 's'}`;
       emptyState.style.display = rows.length ? 'none' : 'block';
       emptyState.textContent = matchingRowCount
         ? 'Matching files are hidden under collapsed facets.'
-        : 'No rows match the current selection.';
+        : hiddenByKeywordCount
+          ? 'Matching files are hidden by keyword facets.'
+          : 'No rows match the current selection.';
 
       const renderRow = row => {
         const selected = row.id === selectedRowId;
@@ -2874,7 +3056,9 @@
       const timelineOn = timelineToggle.checked && !!slider.noUiSlider;
       const { startDate, endDate } = currentRange();
       const timelineRows = getTimelineRows();
-      const matchingRows = getVisibleRows();
+      const spotlightRows = getSpotlightRows();
+      const matchingRows = spotlightRows.filter(row => !rowIsHiddenByKeywordFacet(row));
+      const hiddenByKeywordCount = spotlightRows.length - matchingRows.length;
       const visibleRows = getRowsInExpandedBranches(matchingRows);
 
       if (selectedRowId && !matchingRows.some(r => r.id === selectedRowId)) {
@@ -2884,7 +3068,11 @@
       if (hoveredRowId && !matchingRows.some(r => r.id === hoveredRowId)) hoveredRowId = null;
 
       renderFacetList(matchingRows);
-      renderRowList(hasKeywordSpotlight() ? matchingRows : visibleRows, matchingRows.length);
+      renderRowList(
+        hasKeywordSpotlight() ? matchingRows : visibleRows,
+        matchingRows.length,
+        hiddenByKeywordCount
+      );
 
       const data = buildNetworkData(visibleRows, matchingRows);
       if (!groupedRowsByNodeId.has(hoveredGroupNodeId)) hoveredGroupNodeId = null;
@@ -3069,10 +3257,7 @@
     });
 
     keywordFacetSort.addEventListener('change', () => renderFacetList(getVisibleRows()));
-    allKeywordFacetSort.addEventListener('change', () => {
-      keywordFacetSort.checked = allKeywordFacetSort.value === 'hits';
-      renderFacetList(getVisibleRows());
-    });
+    allKeywordFacetSort.addEventListener('change', () => renderFacetList(getVisibleRows()));
 
     if (slider.noUiSlider) {
       slider.noUiSlider.on('update', render);

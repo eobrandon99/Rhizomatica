@@ -718,7 +718,7 @@ def merge_redundant_facets(final_chunks, redundancy_ratio):
     facet's count. Its files are folded into the surviving facet rather than
     dropped, so e.g. "UM EXPRES" and "EXPRES Project" both collapse into the
     dominant "EXPRES" facet instead of fragmenting it. Single-word facets
-    are not collapsed into longer phrases."""
+    are kept independently of longer phrases."""
     counts = {chunk: len(row_ids) for chunk, row_ids in final_chunks.items()}
     chunks = list(counts)
 
@@ -728,7 +728,7 @@ def merge_redundant_facets(final_chunks, redundancy_ratio):
         for other in chunks:
             if other == chunk or counts[other] <= counts[chunk]:
                 continue
-            if len(chunk) == 1 and len(other) > 1:
+            if len(chunk) == 1 or len(other) == 1:
                 continue
             if is_sub_ngram(chunk, other) or is_sub_ngram(other, chunk):
                 if dominant is None or counts[other] > counts[dominant]:
@@ -769,9 +769,10 @@ def extract_keyword_facets(
       generic archival/business vocabulary (GENERIC_WORDS). A generic
       word like "Meeting" or "Report" only becomes a facet as part of a
       qualifying phrase, never standing alone.
-    - Among qualifying candidates, the longest phrase at each spot wins,
-      when initially assigning rows (see MAX_NGRAM). Independently
-      qualifying single-word facets remain separate from longer phrases.
+    - The longest qualifying phrase at each spot wins by default
+      (see MAX_NGRAM). Independently qualifying single-word facets remain
+      separate, and a shorter phrase also remains when it recurs in enough
+      files outside the longer phrase.
     """
     min_file_count = max(2, min_file_count)
     candidate_rows = defaultdict(set)
@@ -894,7 +895,22 @@ def extract_keyword_facets(
                     ):
                         continue
                     chunk = tuple(lowered[i:i + length])
-                    if chunk[0] in STOPWORDS or chunk[-1] in STOPWORDS:
+                    if chunk[0] in {"/", "&"} or chunk[-1] == "&":
+                        continue
+                    ampersand_initialism = (
+                        length == 3
+                        and chunk[1] == "&"
+                        and len(surface_words[i]) == 1
+                        and surface_words[i].isalpha()
+                        and surface_words[i].isupper()
+                        and len(surface_words[i + 2]) == 1
+                        and surface_words[i + 2].isalpha()
+                        and surface_words[i + 2].isupper()
+                    )
+                    if (
+                        (chunk[0] in STOPWORDS and not ampersand_initialism)
+                        or chunk[-1] in STOPWORDS
+                    ):
                         continue
                     if length == 1:
                         # Short acronyms (US, UM, UK...) are only let through
@@ -950,6 +966,13 @@ def extract_keyword_facets(
             lowered = [normalize_keyword_word(word).lower() for word in words]
             lowered = [word for word in lowered if word]
             n = len(lowered)
+            for word in lowered:
+                single_word_chunk = (word,)
+                if (
+                    word.upper() not in source_state_codes
+                    and single_word_chunk in qualifying
+                ):
+                    matched_chunks.add(single_word_chunk)
             i = 0
             while i < n:
                 step = 1
@@ -972,6 +995,26 @@ def extract_keyword_facets(
                         continue
                     if chunk in qualifying:
                         matched_chunks.add(chunk)
+                        if length > 2:
+                            for start in range(length):
+                                for end in range(start + 2, length + 1):
+                                    if start == 0 and end == length:
+                                        continue
+                                    sub_chunk = tuple(
+                                        lowered[i + start:i + end]
+                                    )
+                                    if (
+                                        sub_chunk in qualifying
+                                        and not any(
+                                            word.upper() in source_state_codes
+                                            for word in sub_chunk
+                                        )
+                                        and len(
+                                            candidate_rows[sub_chunk]
+                                            - candidate_rows[chunk]
+                                        ) >= min_file_count
+                                    ):
+                                        matched_chunks.add(sub_chunk)
                         step = length
                         break
                 i += step
@@ -1461,6 +1504,29 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       outline: none;
       background: #e8f0fe;
     }
+    .network-context-menu-action {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .network-context-menu-action:hover,
+    .network-context-menu-action:focus {
+      outline: none;
+      background: #e8f0fe;
+    }
+    .network-context-menu-separator {
+      height: 1px;
+      margin: 4px 6px;
+      background: #d1d5db;
+    }
     .settings-label {
       display: flex;
       align-items: center;
@@ -1507,6 +1573,15 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     body[data-theme="dark"] .network-context-menu-item:hover,
     body[data-theme="dark"] .network-context-menu-item:focus {
       background: #334155;
+    }
+
+    body[data-theme="dark"] .network-context-menu-action:hover,
+    body[data-theme="dark"] .network-context-menu-action:focus {
+      background: #334155;
+    }
+
+    body[data-theme="dark"] .network-context-menu-separator {
+      background: #475569;
     }
 
     body[data-theme="dark"] #keywordMinHitsHelp {
@@ -1669,6 +1744,26 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       font-weight: 700;
       margin: 8px 0;
       color: #333;
+    }
+    #hiddenFileCount {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: -2px 0 8px;
+      padding: 6px 8px;
+      border: 1px solid #ffb300;
+      border-radius: 6px;
+      background: #fff2b3;
+      color: #7c2d12;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    #hiddenFileCountText {
+      flex: 1 1 auto;
+    }
+    #hiddenFileCount[hidden] {
+      display: none;
     }
     .panel-heading {
       display: flex;
@@ -2033,6 +2128,14 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       border-color: #4b2677;
       color: #fff;
     }
+    .facet-pill.keyword-facet.hidden-related-files {
+      background: #fff2b3;
+      border-color: #ffb300;
+      color: #7c2d12;
+    }
+    .facet-pill.keyword-facet.hidden-related-files .count {
+      color: inherit;
+    }
     .keyword-facet-row {
       display: flex;
       align-items: center;
@@ -2272,6 +2375,37 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     body[data-theme="dark"] .row-match {
       color: #cbd5e1;
     }
+    body[data-theme="dark"] #hiddenFileCount {
+      border-color: #eab308;
+      background: #4b3b0a;
+      color: #fef3c7;
+    }
+    #revealHiddenFiles {
+      flex: 0 0 auto;
+      padding: 3px 7px;
+      border: 1px solid #c27803;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.65);
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    #revealHiddenFiles:hover,
+    #revealHiddenFiles:focus-visible {
+      outline: none;
+      background: #fff8e8;
+      border-color: #9a5b00;
+    }
+    body[data-theme="dark"] #revealHiddenFiles {
+      border-color: #ca8a04;
+      background: rgba(15,23,42,0.55);
+      color: #fef3c7;
+    }
+    body[data-theme="dark"] #revealHiddenFiles:hover,
+    body[data-theme="dark"] #revealHiddenFiles:focus-visible {
+      background: #66520b;
+      border-color: #facc15;
+    }
     body[data-theme="dark"] #facetSidebar,
     body[data-theme="dark"] #dateSidebar,
     body[data-theme="dark"] #rowSidebar,
@@ -2311,6 +2445,14 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       background: #684395;
       border-color: #d5b8f4;
       color: #fff;
+    }
+    body[data-theme="dark"] .facet-pill.keyword-facet.hidden-related-files {
+      border-color: #eab308;
+      background: #4b3b0a;
+      color: #fef3c7;
+    }
+    body[data-theme="dark"] .facet-pill.keyword-facet.hidden-related-files .count {
+      color: inherit;
     }
     body[data-theme="dark"] .facet-pill .count {
       color: #94a3b8;
@@ -2539,7 +2681,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
           <label for="allKeywordFacetSort">Sort by</label>
           <select id="allKeywordFacetSort">
             <option value="alphabetical">Alphabetical</option>
-            <option value="hits">Number of hits</option>
+            <option value="hits" selected>Number of hits</option>
           </select>
         </div>
         <div id="allKeywordFacetList" class="facet-section-list"></div>
@@ -2561,12 +2703,16 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
         <span class="network-loading-spinner" aria-hidden="true"></span>
         <span>Updating network...</span>
       </div>
-      <div id="networkContextMenu" role="menu" aria-label="Finding aid actions" hidden></div>
+      <div id="networkContextMenu" role="menu" aria-label="Graph actions" hidden></div>
     </div>
 
     <aside id="rightSidebar">
       <section id="rowSidebar">
         <div id="rowHeader">Related files</div>
+        <div id="hiddenFileCount" hidden>
+          <span id="hiddenFileCountText" role="status" aria-live="polite"></span>
+          <button type="button" id="revealHiddenFiles">Reveal hidden files</button>
+        </div>
         <div id="rowCount"></div>
         <div id="rowList"></div>
         <div id="emptyState" style="display:none;">No rows match the current selection.</div>
@@ -2600,6 +2746,9 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     const clearFacets = document.getElementById('clearFacets');
     const findingAidLink = document.getElementById('findingAidLink');
     const networkContextMenu = document.getElementById('networkContextMenu');
+    const hiddenFileCount = document.getElementById('hiddenFileCount');
+    const hiddenFileCountText = document.getElementById('hiddenFileCountText');
+    const revealHiddenFilesButton = document.getElementById('revealHiddenFiles');
     const themeToggle = document.getElementById('themeToggle');
     const settingsButton = document.getElementById('settingsButton');
     const settingsPanel = document.getElementById('settingsPanel');
@@ -2728,6 +2877,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     const KEYWORD_INACTIVE_FACETS_KEY = `rhizomatica-keyword-inactive-facets:${window.location.pathname}`;
     let keywordMinHits = DEFAULT_KEYWORD_MIN_HITS;
     let inactiveKeywordFacetIds = new Set();
+    const hiddenKeywordFacetIds = new Set();
     const addedKeywordFacetIds = new Set();
     const removedKeywordFacetIds = new Set();
     try {
@@ -2908,10 +3058,18 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       return true;
     }
 
-    function getVisibleRows() {
+    function getSpotlightRows() {
       const timelineOn = timelineToggle.checked && !!slider.noUiSlider;
       const { startDate, endDate } = currentRange();
       return ROWS.filter(row => rowMatchesTimeline(row, timelineOn, startDate, endDate) && rowMatchesFacets(row));
+    }
+
+    function rowIsHiddenByKeywordFacet(row) {
+      return row.facets.some(facetId => hiddenKeywordFacetIds.has(facetId));
+    }
+
+    function getVisibleRows() {
+      return getSpotlightRows().filter(row => !rowIsHiddenByKeywordFacet(row));
     }
 
     function getTimelineRows() {
@@ -2986,7 +3144,9 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 
     function showFindingAidContextMenu(event, nodeId, pointer = null) {
       const links = nodeId === null ? [] : getNetworkContextLinks(nodeId);
-      if (!links.length || !event) {
+      const facet = nodeId === null ? null : FACETS_BY_ID.get(nodeId);
+      const canHideRelatedFiles = facet?.kind === 'keyword';
+      if ((!links.length && !canHideRelatedFiles) || !event) {
         hideNetworkContextMenu();
         return;
       }
@@ -3007,6 +3167,43 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
         networkContextMenu.appendChild(item);
       });
 
+      if (canHideRelatedFiles) {
+        if (links.length) {
+          const separator = document.createElement('div');
+          separator.className = 'network-context-menu-separator';
+          separator.setAttribute('role', 'separator');
+          networkContextMenu.appendChild(separator);
+        }
+
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'network-context-menu-action';
+        action.setAttribute('role', 'menuitem');
+        action.textContent = hiddenKeywordFacetIds.has(facet.id)
+          ? 'Reveal related files'
+          : 'Hide related files';
+        action.addEventListener('click', () => {
+          if (hiddenKeywordFacetIds.has(facet.id)) {
+            hiddenKeywordFacetIds.delete(facet.id);
+          } else {
+            hiddenKeywordFacetIds.add(facet.id);
+          }
+          const selectedRow = ROWS_BY_ID.get(selectedRowId);
+          if (selectedRow && rowIsHiddenByKeywordFacet(selectedRow)) {
+            selectedRowId = null;
+          }
+          const hoveredRow = ROWS_BY_ID.get(hoveredRowId);
+          if (hoveredRow && rowIsHiddenByKeywordFacet(hoveredRow)) {
+            hoveredRowId = null;
+          }
+          hoveredGroupNodeId = null;
+          network.releaseNode();
+          hideNetworkContextMenu();
+          render();
+        });
+        networkContextMenu.appendChild(action);
+      }
+
       networkContextMenu.hidden = false;
       const bounds = container.getBoundingClientRect();
       const x = Number.isFinite(event.clientX)
@@ -3020,7 +3217,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
         `${Math.max(8, Math.min(x, window.innerWidth - menuBounds.width - 8))}px`;
       networkContextMenu.style.top =
         `${Math.max(8, Math.min(y, window.innerHeight - menuBounds.height - 8))}px`;
-      networkContextMenu.querySelector('a')?.focus();
+      networkContextMenu.querySelector('a, button')?.focus();
     }
 
     function showNetworkContextMenu(params) {
@@ -3051,6 +3248,13 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     });
     document.addEventListener('scroll', hideNetworkContextMenu, true);
     window.addEventListener('resize', hideNetworkContextMenu);
+    revealHiddenFilesButton.addEventListener('click', () => {
+      if (!hiddenKeywordFacetIds.size) return;
+      hiddenKeywordFacetIds.clear();
+      hoveredGroupNodeId = null;
+      network.releaseNode();
+      render();
+    });
 
     const maxExtentValue = ROWS.reduce((maximum, row) => Math.max(maximum, row.extent_value || 0), 0);
 
@@ -3411,8 +3615,13 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
         });
       });
 
+      hiddenKeywordFacetIds.forEach(facetId => visibleFacetIds.add(facetId));
       const facetNodes = [];
-      getActiveFacets().forEach(f => {
+      const facetsForNetwork = new Map(
+        [...getActiveFacets(), ...FACETS.filter(facet => hiddenKeywordFacetIds.has(facet.id))]
+          .map(facet => [facet.id, facet])
+      );
+      facetsForNetwork.forEach(f => {
         const supportsKeywordSpotlight = keywordSpotlighted && (
           (f.kind === 'hierarchy' && visibleFacetIds.has(f.id)) ||
           (f.kind === 'keyword' && visibleFacetIds.has(f.id))
@@ -3771,6 +3980,9 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 
     function renderFacetList(rows) {
       const counts = buildFacetCounts(rows);
+      const hiddenFacetCounts = hiddenKeywordFacetIds.size
+        ? buildFacetCounts(getSpotlightRows())
+        : new Map();
       const keywordSpotlighted = hasKeywordSpotlight();
       const hasMatchingFiles = facet => selectedFacetIds.has(facet.id) || (counts.get(facet.id) || 0) > 0;
       const childrenByParent = HIERARCHY_CHILDREN_BY_PARENT;
@@ -3815,13 +4027,17 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 
       const facetButton = facet => {
         const count = counts.get(facet.id) || 0;
+        const hiddenCount = hiddenKeywordFacetIds.has(facet.id)
+          ? hiddenFacetCounts.get(facet.id) || 0
+          : 0;
         const countLabel = keywordSpotlighted ? `${count} (of ${facet.count})` : count;
         const active = !inactiveKeywordFacetIds.has(facet.id);
+        const hiddenRelatedFiles = hiddenKeywordFacetIds.has(facet.id);
         return `
           <div class="keyword-facet-row">
-            <button type="button" class="facet-pill keyword-facet ${active ? '' : 'inactive'} ${selectedFacetIds.has(facet.id) ? 'selected' : ''}" data-facet-id="${escapeHtml(facet.id)}" ${active ? '' : 'disabled'}>
+            <button type="button" class="facet-pill keyword-facet ${active ? '' : 'inactive'} ${selectedFacetIds.has(facet.id) ? 'selected' : ''} ${hiddenRelatedFiles ? 'hidden-related-files' : ''}" data-facet-id="${escapeHtml(facet.id)}"${hiddenRelatedFiles ? ' title="Related files hidden; right-click to reveal"' : ''} ${active ? '' : 'disabled'}>
               <span class="facet-label">${escapeHtml(facet.label)}</span>
-              <span class="count">${countLabel}</span>
+              <span class="count">${hiddenRelatedFiles ? `${hiddenCount} hidden` : countLabel}</span>
             </button>
             <label class="facet-active-toggle" title="Include this keyword in the network and file spotlights">
               <input type="checkbox" role="switch" data-keyword-active-id="${escapeHtml(facet.id)}" aria-label="Show ${escapeHtml(facet.label)} in the network and file spotlights" ${active ? 'checked' : ''}>
@@ -3832,7 +4048,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 
       hierarchyFacetList.innerHTML = rootFacets.map(facet => renderFacet(facet)).join('');
       const keywordFacets = getKeywordFacetsAboveThreshold()
-        .filter(facet => hasMatchingFiles(facet))
+        .filter(facet => hasMatchingFiles(facet) || hiddenKeywordFacetIds.has(facet.id))
         .sort((a, b) => {
           const alphabeticalOrder = a.label.localeCompare(b.label);
           if (keywordFacetSort.checked) {
@@ -3843,7 +4059,6 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       keywordFacetCount.textContent = keywordFacets.length;
       keywordSortAlphabetical.classList.toggle('active', !keywordFacetSort.checked);
       keywordSortConnections.classList.toggle('active', keywordFacetSort.checked);
-      allKeywordFacetSort.value = keywordFacetSort.checked ? 'hits' : 'alphabetical';
       keywordFacetList.innerHTML = keywordFacets.length
         ? keywordFacets.map(facet => facetButton(facet)).join('')
         : '<div class="detail-panel empty">No keyword facets match the current spotlight.</div>';
@@ -3852,7 +4067,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
         .filter(facet => facet.kind === 'keyword')
         .sort((a, b) => {
           const alphabeticalOrder = a.label.localeCompare(b.label);
-          if (keywordFacetSort.checked) {
+          if (allKeywordFacetSort.value === 'hits') {
             return b.count - a.count || alphabeticalOrder;
           }
           return alphabeticalOrder;
@@ -3954,15 +4169,25 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       clearFacets.disabled = selectedFacetIds.size === 0;
     }
 
-    function renderRowList(rows, matchingRowCount = rows.length) {
+    function renderRowList(
+      rows,
+      matchingRowCount = rows.length,
+      hiddenByKeywordCount = 0
+    ) {
       const hiddenRowCount = matchingRowCount - rows.length;
+      hiddenFileCount.hidden = hiddenByKeywordCount === 0;
+      hiddenFileCountText.textContent = hiddenByKeywordCount
+        ? `${hiddenByKeywordCount} ${hiddenByKeywordCount === 1 ? 'file' : 'files'} hidden by keyword facets`
+        : '';
       rowCount.textContent = hiddenRowCount > 0
         ? `${rows.length} shown, ${hiddenRowCount} hidden in collapsed facets`
         : `${rows.length} matching row${rows.length === 1 ? '' : 's'}`;
       emptyState.style.display = rows.length ? 'none' : 'block';
       emptyState.textContent = matchingRowCount
         ? 'Matching files are hidden under collapsed facets.'
-        : 'No rows match the current selection.';
+        : hiddenByKeywordCount
+          ? 'Matching files are hidden by keyword facets.'
+          : 'No rows match the current selection.';
 
       const renderRow = row => {
         const selected = row.id === selectedRowId;
@@ -4229,7 +4454,9 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       const timelineOn = timelineToggle.checked && !!slider.noUiSlider;
       const { startDate, endDate } = currentRange();
       const timelineRows = getTimelineRows();
-      const matchingRows = getVisibleRows();
+      const spotlightRows = getSpotlightRows();
+      const matchingRows = spotlightRows.filter(row => !rowIsHiddenByKeywordFacet(row));
+      const hiddenByKeywordCount = spotlightRows.length - matchingRows.length;
       const visibleRows = getRowsInExpandedBranches(matchingRows);
 
       if (selectedRowId && !matchingRows.some(r => r.id === selectedRowId)) {
@@ -4239,7 +4466,11 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       if (hoveredRowId && !matchingRows.some(r => r.id === hoveredRowId)) hoveredRowId = null;
 
       renderFacetList(matchingRows);
-      renderRowList(hasKeywordSpotlight() ? matchingRows : visibleRows, matchingRows.length);
+      renderRowList(
+        hasKeywordSpotlight() ? matchingRows : visibleRows,
+        matchingRows.length,
+        hiddenByKeywordCount
+      );
 
       const data = buildNetworkData(visibleRows, matchingRows);
       if (!groupedRowsByNodeId.has(hoveredGroupNodeId)) hoveredGroupNodeId = null;
@@ -4424,10 +4655,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     });
 
     keywordFacetSort.addEventListener('change', () => renderFacetList(getVisibleRows()));
-    allKeywordFacetSort.addEventListener('change', () => {
-      keywordFacetSort.checked = allKeywordFacetSort.value === 'hits';
-      renderFacetList(getVisibleRows());
-    });
+    allKeywordFacetSort.addEventListener('change', () => renderFacetList(getVisibleRows()));
 
     if (slider.noUiSlider) {
       slider.noUiSlider.on('update', render);

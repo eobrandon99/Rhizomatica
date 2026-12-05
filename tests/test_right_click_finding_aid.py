@@ -63,6 +63,32 @@ class RightClickFindingAidTests(unittest.TestCase):
         self.assertIn("View in Finding Aid", html)
         self.assertIn("https://example.org/catalog/sample-aid_series-one", html)
 
+    def test_keyword_facets_can_hide_and_reveal_related_files(self):
+        keyword_id = "kw_sample_keyword"
+        self.rows[0]["facets"].append(keyword_id)
+        self.facets.append(
+            {
+                "id": keyword_id,
+                "label": "Sample keyword",
+                "count": 1,
+                "kind": "keyword",
+                "parent_id": None,
+                "object_ids": [],
+                "matched_hierarchy_ids": [],
+                "direct_file_row_ids": [self.rows[0]["id"]],
+            }
+        )
+        html = Rhizomatica.build_html(self.title, self.rows, self.facets)
+
+        self.assertIn("Hide related files", html)
+        self.assertIn("Reveal related files", html)
+        self.assertIn("hiddenKeywordFacetIds", html)
+        self.assertIn('id="hiddenFileCount"', html)
+        self.assertIn('id="revealHiddenFiles"', html)
+        self.assertIn("hidden-related-files", html)
+        self.assertIn("${hiddenCount} hidden", html)
+        self.assertIn("Reveal hidden files", html)
+
 
 if __name__ == "__main__":
     unittest.main()
