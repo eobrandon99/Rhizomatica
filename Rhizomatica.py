@@ -56,11 +56,11 @@ STOPWORDS = frozenset(
     """
     a an the and or but if then than so of in on at by for to from with
     as is are was were be been being this that these those i not no nor too very can will
-    just should now into during about above below between after before
-    over under again further once here there when where why how all any
+    just should now into during about above below between after before have has had do does did may might must shall ought would could
+    over under again further once here there when where why how all any he him his she her hers they them their theirs
     both each few more most other some such only own same other include includes also see consists consist related relates
     material materials series sub-series sub additionally moreover beyond circa included many specifically specific et al
-    i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx etc misc miscellaneous out
+    i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx etc misc miscellaneous out undated
     vol
     """.split()
 )
@@ -84,6 +84,7 @@ WORD_RE = re.compile(r"[a-zA-Z'’]+")
 KEYWORD_WORD_RE = re.compile(
     r"[a-zA-Z0-9'’]+(?:[-‐‑‒–—−][a-zA-Z0-9'’]+)*|[^\w\s.]|_"
 )
+DASH_CHARACTERS = "-‐‑‒–—−"
 KEYWORD_SPECIAL_CHAR_RE = re.compile(r"[^a-zA-Z0-9\s]")
 # Keep periods on middle initials when they sit between capitalized name words.
 SEGMENT_SPLIT_RE = re.compile(
@@ -196,6 +197,23 @@ def text_of(elem):
     return "".join(elem.itertext()).strip()
 
 
+def text_without_tags(elem, excluded_tags):
+    parts = []
+
+    def collect(current):
+        if local_tag(current) in excluded_tags:
+            return
+        if current.text:
+            parts.append(current.text)
+        for child in current:
+            collect(child)
+            if child.tail:
+                parts.append(child.tail)
+
+    collect(elem)
+    return " ".join(part.strip() for part in parts).strip()
+
+
 def slugify(text):
     slug = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
     return slug or "facet"
@@ -294,6 +312,8 @@ def extract_did_fields(node):
 def own_text(node, tag_name):
     for child in node:
         if local_tag(child) == tag_name:
+            if tag_name == "scopecontent":
+                return text_without_tags(child, {"head"})
             return " ".join(p.strip() for p in child.itertext()).strip()
     return ""
 
@@ -480,10 +500,10 @@ IRREGULAR_SINGULARS = {
 
 def normalize_keyword_word(word):
     """Normalize English possessives and common noun plurals to singular."""
-    if any(dash in word for dash in "-‐‑‒–—−"):
+    if any(dash in word for dash in DASH_CHARACTERS):
         parts = re.split(r"([-‐‑‒–—−])", word)
         return "".join(
-            part if part in "-‐‑‒–—−" else normalize_keyword_word(part)
+            part if part in DASH_CHARACTERS else normalize_keyword_word(part)
             for part in parts
         )
 
@@ -895,7 +915,12 @@ def extract_keyword_facets(
                     ):
                         continue
                     chunk = tuple(lowered[i:i + length])
-                    if chunk[0] in {"/", "&"} or chunk[-1] == "&":
+                    if (
+                        chunk[0] in {"/", "&"}
+                        or chunk[-1] == "&"
+                        or chunk[0] in DASH_CHARACTERS
+                        or chunk[-1] in DASH_CHARACTERS
+                    ):
                         continue
                     ampersand_initialism = (
                         length == 3
@@ -1277,7 +1302,12 @@ def merge_acronym_facets(rows, facets_by_id):
 
 
 def merge_duplicate_facets(rows, facets_by_id):
-    """Merge keyword facets with identical file memberships, not hierarchy nodes."""
+    """Merge contained keyword labels only when file memberships are identical."""
+    normalized_labels = {
+        facet_id: normalize_label(label)
+        for facet_id, label in facets_by_id.items()
+        if facet_id.startswith("kw_")
+    }
     row_sets_by_facet = defaultdict(set)
     for row in rows:
         for facet_id in row["facets"]:
@@ -1287,18 +1317,34 @@ def merge_duplicate_facets(rows, facets_by_id):
     for facet_id, row_ids in row_sets_by_facet.items():
         if (
             facet_id.startswith("kw_")
-            and not KEYWORD_SPECIAL_CHAR_RE.search(facets_by_id[facet_id])
+            and normalized_labels[facet_id]
         ):
             groups[frozenset(row_ids)].append(facet_id)
 
     id_remap = {}
     for facet_ids in groups.values():
-        if len(facet_ids) < 2:
-            continue
-        canonical = min(facet_ids, key=lambda fid: facet_canonical_key(fid, facets_by_id))
         for facet_id in facet_ids:
-            if facet_id != canonical:
-                id_remap[facet_id] = canonical
+            label = normalized_labels[facet_id]
+            containers = [
+                candidate_id
+                for candidate_id in facet_ids
+                if (
+                    candidate_id != facet_id
+                    and label in normalized_labels[candidate_id]
+                    and (
+                        len(normalized_labels[candidate_id]) > len(label)
+                        or (
+                            normalized_labels[candidate_id] == label
+                            and candidate_id < facet_id
+                        )
+                    )
+                )
+            ]
+            if containers:
+                id_remap[facet_id] = min(
+                    containers,
+                    key=lambda fid: (-len(normalized_labels[fid]), fid),
+                )
 
     return apply_facet_remap(rows, facets_by_id, id_remap)
 
@@ -1671,6 +1717,29 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     #rowSidebar {
       flex: 1 1 0;
       min-height: 120px;
+    }
+    .row-header-row {
+      position: sticky;
+      top: -12px;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: -12px -12px 8px;
+      padding: 12px;
+      border-bottom: 1px solid #ddd;
+      background: #fafafa;
+    }
+    .row-header-row #rowHeader,
+    .row-header-row #rowCount {
+      margin: 0;
+    }
+    .row-header-row #rowCount {
+      flex: 0 1 auto;
+      color: #666;
+      font-size: 12px;
+      text-align: right;
     }
     #rightSidebar {
       grid-area: related;
@@ -2181,6 +2250,13 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       box-shadow: none;
       margin: 0;
     }
+    .detail-title {
+      margin-bottom: 8px;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.3;
+      word-break: break-word;
+    }
     .detail-panel.empty {
       color: #666;
       background: transparent;
@@ -2363,6 +2439,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     body[data-theme="dark"] #rowHeader,
     body[data-theme="dark"] #detailHeader,
     body[data-theme="dark"] #timelineHeader,
+    body[data-theme="dark"] .detail-title,
     body[data-theme="dark"] .detail-label,
     body[data-theme="dark"] .row-id,
     body[data-theme="dark"] .detail-related-title {
@@ -2412,6 +2489,10 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     body[data-theme="dark"] #detailSidebar {
       background: #0b1220;
       border-color: #334155;
+    }
+    body[data-theme="dark"] .row-header-row {
+      background: #0b1220;
+      border-bottom-color: #334155;
     }
     body[data-theme="dark"] .facet-pill,
     body[data-theme="dark"] .sidebar-item,
@@ -2708,12 +2789,14 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 
     <aside id="rightSidebar">
       <section id="rowSidebar">
-        <div id="rowHeader">Related files</div>
+        <div class="row-header-row">
+          <div id="rowHeader">Related files</div>
+          <div id="rowCount"></div>
+        </div>
         <div id="hiddenFileCount" hidden>
           <span id="hiddenFileCountText" role="status" aria-live="polite"></span>
           <button type="button" id="revealHiddenFiles">Reveal hidden files</button>
         </div>
-        <div id="rowCount"></div>
         <div id="rowList"></div>
         <div id="emptyState" style="display:none;">No rows match the current selection.</div>
       </section>
@@ -3446,6 +3529,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     }
 
     function isFacetNodeVisible(facetId) {
+      if (FACETS_BY_ID.get(facetId)?.kind === 'keyword') return true;
       return TOP_LEVEL_FACET_ID_BY_ID.get(facetId) === facetId || isFacetBranchExpanded(facetId);
     }
 
@@ -3572,7 +3656,12 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       return row.facets.filter(fid => {
         if (!isFacetNodeVisible(fid) || !visibleFacetSet.has(fid)) return false;
         const hasVisibleMoreSpecificRowFacet = (FACET_CHILDREN_BY_PARENT.get(fid) || [])
-          .some(childId => rowFacetIds.has(childId) && activeFacetIds.has(childId) && isFacetNodeVisible(childId));
+          .some(childId =>
+            rowFacetIds.has(childId) &&
+              activeFacetIds.has(childId) &&
+              visibleFacetSet.has(childId) &&
+              isFacetNodeVisible(childId)
+          );
         return !hasVisibleMoreSpecificRowFacet;
       });
     }
@@ -3607,8 +3696,13 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 
       networkRows.forEach(row => {
         row.facets.forEach(fid => {
-          if (isFacetBranchExpanded(fid)) visibleFacetIds.add(fid);
           const facetKind = FACETS_BY_ID.get(fid)?.kind;
+          if (
+            isFacetBranchExpanded(fid) ||
+            (facetKind === 'keyword' && activeFacetIds.has(fid))
+          ) {
+            visibleFacetIds.add(fid);
+          }
           if (keywordSpotlighted && (facetKind === 'hierarchy' || facetKind === 'keyword')) {
             visibleFacetIds.add(fid);
           }
@@ -3622,11 +3716,13 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
           .map(facet => [facet.id, facet])
       );
       facetsForNetwork.forEach(f => {
-        const supportsKeywordSpotlight = keywordSpotlighted && (
-          (f.kind === 'hierarchy' && visibleFacetIds.has(f.id)) ||
-          (f.kind === 'keyword' && visibleFacetIds.has(f.id))
-        );
-        if ((isFacetNodeVisible(f.id) || supportsKeywordSpotlight) && (visibleFacetIds.has(f.id) || selectedFacetIds.has(f.id))) {
+        const supportsKeywordSpotlight = keywordSpotlighted &&
+          f.kind === 'hierarchy' &&
+          visibleFacetIds.has(f.id);
+        if (
+          (isFacetNodeVisible(f.id) || supportsKeywordSpotlight) &&
+          (visibleFacetIds.has(f.id) || selectedFacetIds.has(f.id))
+        ) {
           const isKeywordFacet = f.kind === 'keyword';
           const selected = selectedFacetIds.has(f.id);
           const size = facetNodeSize(f.count, selected);
@@ -3852,7 +3948,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
         });
       });
 
-      return { nodes, edges };
+      return { nodes, edges, visibleFileCount: networkRows.length };
     }
 
     function getCurrentDetailRow() {
@@ -3904,9 +4000,8 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 
       detailPanel.classList.remove('empty');
       detailPanel.innerHTML = `
-        <div class="detail-row"><span class="detail-label">Item name:</span> <span class="detail-value">${escapeHtml(row.title || row.id)}</span></div>
-        <div class="detail-row"><span class="detail-label">Dates:</span> <span class="detail-value">${escapeHtml(row.display_date || 'undated')}</span></div>
-        <div class="detail-row"><span class="detail-label">Container instance:</span> <span class="detail-value">${escapeHtml(row.container_instance || '—')}</span></div>
+        <div class="detail-title">${escapeHtml(row.title || row.id)}, ${escapeHtml(row.display_date || 'undated')}</div>
+        <div class="detail-row"><span class="detail-label">Container:</span> <span class="detail-value">${escapeHtml(row.container_instance || '—')}</span></div>
         ${(row.extents || []).length ? `<div class="detail-row"><span class="detail-label">Extents:</span> <span class="detail-value">${escapeHtml(row.extents.join('; '))}</span></div>` : ''}
         ${row.general_note ? `<div class="detail-row"><span class="detail-label">General note:</span> <span class="detail-value">${escapeHtml(row.general_note)}</span></div>` : ''}
         ${row.scope_content ? `<div class="detail-row"><span class="detail-label">Scope and content:</span> <span class="detail-value">${escapeHtml(row.scope_content)}</span></div>` : ''}
@@ -4172,19 +4267,20 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     function renderRowList(
       rows,
       matchingRowCount = rows.length,
-      hiddenByKeywordCount = 0
+      hiddenByKeywordCount = 0,
+      visibleFileCount = rows.length
     ) {
-      const hiddenRowCount = matchingRowCount - rows.length;
+      const hiddenRowCount = matchingRowCount - visibleFileCount;
       hiddenFileCount.hidden = hiddenByKeywordCount === 0;
       hiddenFileCountText.textContent = hiddenByKeywordCount
         ? `${hiddenByKeywordCount} ${hiddenByKeywordCount === 1 ? 'file' : 'files'} hidden by keyword facets`
         : '';
       rowCount.textContent = hiddenRowCount > 0
-        ? `${rows.length} shown, ${hiddenRowCount} hidden in collapsed facets`
-        : `${rows.length} matching row${rows.length === 1 ? '' : 's'}`;
+        ? `${visibleFileCount} shown, ${hiddenRowCount} hidden in collapsed facets`
+        : `${visibleFileCount} matching row${visibleFileCount === 1 ? '' : 's'}`;
       emptyState.style.display = rows.length ? 'none' : 'block';
       emptyState.textContent = matchingRowCount
-        ? 'Matching files are hidden under collapsed facets.'
+        ? 'Matching files are hidden from this list under collapsed facets.'
         : hiddenByKeywordCount
           ? 'Matching files are hidden by keyword facets.'
           : 'No rows match the current selection.';
@@ -4466,13 +4562,14 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
       if (hoveredRowId && !matchingRows.some(r => r.id === hoveredRowId)) hoveredRowId = null;
 
       renderFacetList(matchingRows);
+      const data = buildNetworkData(visibleRows, matchingRows);
       renderRowList(
         hasKeywordSpotlight() ? matchingRows : visibleRows,
         matchingRows.length,
-        hiddenByKeywordCount
+        hiddenByKeywordCount,
+        data.visibleFileCount
       );
 
-      const data = buildNetworkData(visibleRows, matchingRows);
       if (!groupedRowsByNodeId.has(hoveredGroupNodeId)) hoveredGroupNodeId = null;
       clearNetworkRowSpotlight();
       releaseSpotlightAnimationPin();

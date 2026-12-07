@@ -51,6 +51,33 @@ class KeywordSpecialCharacterTests(unittest.TestCase):
             )
         )
 
+    def test_keyword_candidate_cannot_start_or_end_with_a_standalone_hyphen(self):
+        rows = [
+            {
+                "id": f"row_{index}",
+                "title": "- Subject; Subject -; – Subject; Subject –",
+                "general_note": "",
+                "scope_content": "",
+                "facets": [],
+            }
+            for index in range(2)
+        ]
+
+        keyword_facets, _, _ = Rhizomatica.extract_keyword_facets(
+            rows, 1, 0.7
+        )
+
+        labels = set(keyword_facets.values())
+        self.assertIn("Subject", labels)
+        dash_characters = "-‐‑‒–—−"
+        self.assertFalse(
+            any(
+                label.startswith(tuple(dash_characters))
+                or label.endswith(tuple(dash_characters))
+                for label in labels
+            )
+        )
+
     def test_ampersand_initialism_keeps_leading_a(self):
         rows = [
             {
